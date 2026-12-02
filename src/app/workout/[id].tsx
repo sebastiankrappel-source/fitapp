@@ -81,6 +81,15 @@ export default function WorkoutAnalysisScreen() {
   const volume = workoutVolume(w);
   const eff = sport.pace ? efficiency(w.track, w.hr) : null;
   const tips = buildInsights(w, { zones, zoneTotal, load, drift, eff, data: data.workouts });
+  const cads = (w.cadence ?? []).filter((c) => c.spm > 100);
+  const avgCad = cads.length >= 3 ? Math.round(cads.reduce((a, c) => a + c.spm, 0) / cads.length) : null;
+  if (avgCad !== null && sport.pace) {
+    tips.push(
+      avgCad < 160
+        ? `Schrittfrequenz ${avgCad} pro Minute. Etwas kürzere, schnellere Schritte (ca. 5 % mehr) entlasten oft Knie und Hüfte.`
+        : `Schrittfrequenz ${avgCad} pro Minute – ein guter, ökonomischer Laufrhythmus.`,
+    );
+  }
   const vo2 = vo2FromWorkout(w, profile);
   if (vo2 !== null) tips.push(`Geschätzte VO2max aus diesem Lauf: ${vo2.toFixed(1).replace('.', ',')} ml/kg/min. Den Verlauf und mögliche Wettkampfzeiten findest du unter Fortschritt.`);
 
@@ -120,6 +129,7 @@ export default function WorkoutAnalysisScreen() {
           {hr && <StatTile label="Max. Puls" value={String(hr.max)} unit="bpm" />}
           <StatTile label={hr ? 'Kalorien' : 'Kalorien (geschätzt)'} value={fmt(kcal)} unit="kcal" />
           {load !== null && <StatTile label={`Belastung · ${loadLabel(load)}`} value={String(load)} />}
+ {avgCad !== null && <StatTile label="Ø Schrittfrequenz" value={String(avgCad)} unit="/min" />}
           {sport.sets && <StatTile label="Volumen" value={fmt(volume)} unit="kg" />}
         </View>
 

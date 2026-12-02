@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { activeSeconds, effectiveProfile, maxHrOf, recentSpeed, trackDistance, zoneIndex } from './analysis';
+import { watchCadence } from './cadence';
 import { watchDemoLocation, watchLocation } from './location';
 import { useSensors } from './sensors';
 import { speak, spokenDuration } from './speak';
@@ -23,6 +24,8 @@ type Recorder = {
   distance: number;
   speed: number;
   gps: GpsState;
+  /** Schrittfrequenz (Schritte pro Minute), null = keine Daten */
+  cadence: number | null;
   /** Genauigkeit des letzten GPS-Punkts in Metern */
   gpsAcc: number | null;
   start: (type: SportType, plan?: Plan, opts?: StartOptions) => void;
@@ -68,12 +71,14 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const lastZoneAlert = useRef(0);
   const hrBuffer = useRef<HrSample[]>([]);
   const trackBuffer = useRef<TrackPoint[]>([]);
+  const cadBuffer = useRef<{ t: number; spm: number }[]>([]);
 
   const [elapsed, setElapsed] = useState(0);
   const [distance, setDistance] = useState(0);
   const [speed, setSpeed] = useState(0);
   const [gps, setGps] = useState<GpsState>('off');
   const [gpsAcc, setGpsAcc] = useState<number | null>(null);
+  const [cadence, setCadence] = useState<number | null>(null);
   const [interval, setInterval_] = useState<IntervalLive | null>(null);
   const ivAnnounced = useRef<{ start: number; warn: number }>({ start: -1, warn: -1 });
 
@@ -89,10 +94,17 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const flush = useCallback(() => {
     const hr = hrBuffer.current;
     const track = trackBuffer.current;
-    if (!hr.length && !track.length) return;
+    const cad = cadBuffer.current;
+    if (!hr.length && !track.length && !cad.length) return;
     hrBuffer.current = [];
     trackBuffer.current = [];
-    changeActive((w) => ({ ...w, hr: [...w.hr, ...hr], track: [...w.track, ...track] }));
+    cadBuffer.current = [];
+    changeActive((w) => ({
+      ...w,
+      hr: [...w.hr, ...hr],
+      track: [...w.track, ...track],
+      ...(cad.length ? { cadence: [...(w.cadence ?? []), ...cad] } : {}),
+    }));
   }, [changeActive]);
 
   // Jede Sekunde: Zeit aktualisieren, Puls speichern, alle 5 s sichern
@@ -279,6 +291,22 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, useGps, gpsOn, sensors.demo]);
 
+  // Schrittfrequenz bei Laufsportarten (nicht während Pausen)
+  const useCad = active ? !!SPORTS[active.type].pace : false;
+  const moving = !!active && !active.pausedAt;
+  useEffect(() => {
+    if (!activeId || !useCad || !moving) {
+      setCadence(null);
+      return;
+    }
+    return watchCadence((spm) => {
+      const w = activeRef.current;
+      if (!w || w.pausedAt) return;
+      setCadence(spm);
+      cadBuffer.current.push({ t: Math.round(activeSeconds(w)), spm });
+    }, sensors.demo);
+  }, [activeId, useCad, moving, sensors.demo]);
+
   const start = (type: SportType, plan?: Plan, opts?: StartOptions) => {
     if (activeRef.current) {
       router.push('/record');
@@ -292,6 +320,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     setInterval_(null);
     hrBuffer.current = [];
     trackBuffer.current = [];
+    cadBuffer.current = [];
     setElapsed(0);
     setDistance(0);
     setSpeed(0);
@@ -337,7 +366,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <RecorderContext.Provider value={{ active, elapsed, distance, speed, gps, gpsAcc, start, pause, resume, finish, discard, interval }}>
+    <RecorderContext.Provider value={{ active, elapsed, distance, speed, gps, gpsAcc, start, pause, resume, finish, discard, interval, cadence }}>
       {children}
     </RecorderContext.Provider>
   );

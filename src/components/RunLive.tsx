@@ -48,6 +48,7 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
         <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: gpsColor }}>
           ● {gpsText}
           {sensors.status === 'connected' ? ' · Pulsgurt' : ''}
+          {rec.cadence ? ` · ${rec.cadence} Schritte/min` : ''}
         </Text>
         <Pressable onPress={() => setShowSettings(!showSettings)} hitSlop={8} accessibilityLabel="Einstellungen fürs Laufen">
           <Ionicons name="settings-outline" size={24} color={colors.text} />

@@ -12,6 +12,7 @@ import { gpsLabel, useGpsPreview } from '@/lib/gpsPreview';
 import { useRecorder } from '@/lib/recorder';
 import { useSensors } from '@/lib/sensors';
 import { SPORTS } from '@/lib/sports';
+import { requestMotionPermission } from '@/lib/cadence';
 import { PRESETS } from '@/lib/intervals';
 import { SportType, useStore } from '@/lib/store';
 
@@ -41,6 +42,8 @@ export default function StartScreen() {
 
   const go = () => rec.start(type as SportType, undefined, { replace: true, interval: program ?? undefined, shoeId });
   const start = () => {
+    // iPhone fragt beim ersten Mal nach dem Bewegungssensor (für die Schrittfrequenz)
+    if (sport.pace) void requestMotionPermission();
     if (rec.active) return router.replace('/record');
     if (sport.gps && gps.state !== 'ok' && !sensors.demo) {
       confirmAction(
