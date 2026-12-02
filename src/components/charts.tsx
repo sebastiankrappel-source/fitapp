@@ -21,6 +21,7 @@ export function LineChart({
   extra = [],
   cursorX,
   onScrub,
+  xRange,
 }: {
   points: Point[];
   color?: string;
@@ -38,6 +39,8 @@ export function LineChart({
   cursorX?: number | null;
   /** Antippen/Ziehen meldet die x-Stelle */
   onScrub?: (x: number) => void;
+  /** Gemeinsamer x-Bereich für mehrere Diagramme untereinander */
+  xRange?: [number, number];
 }) {
   const [width, setWidth] = useState(0);
   const left = 38;
@@ -55,8 +58,8 @@ export function LineChart({
   const pad = Math.max((maxY - minY) * 0.1, 1);
   minY -= pad;
   maxY += pad;
-  const minX = points[0].x;
-  const maxX = points[points.length - 1].x || 1;
+  const minX = xRange ? xRange[0] : points[0].x;
+  const maxX = xRange ? xRange[1] : points[points.length - 1].x || 1;
 
   const w = Math.max(1, width - left - 4);
   const h = height - bottom - top;

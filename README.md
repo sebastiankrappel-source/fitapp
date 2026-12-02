@@ -10,3 +10,6 @@ Alle Trainingsdaten bleiben auf dem Gerät (kein Konto, keine Cloud).
 - Übungsbilder: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), gemeinfrei (Unlicense). Die Bilder werden von dort geladen.
 - Übungsanleitungen und alle Texte der App sind selbst geschrieben.
 - Geräte- und Dateiformat-Namen (z. B. Garmin FIT, GPX) werden nur genannt, um die Kompatibilität zu beschreiben.
+- Karten: © OpenStreetMap-Mitwirkende (ODbL). Luftbild: © Esri, Maxar, Earthstar Geographics.
+- Wetter und Geländehöhen: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), Höhenmodell Copernicus DEM.
+- Formeln: VO2max und Wettkampfprognose nach den veröffentlichten Formeln von J. Daniels, Steigungsfaktor nach Minetti (2002), Belastung nach Banister (TRIMP). Alles selbst umgesetzt.

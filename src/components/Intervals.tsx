@@ -113,7 +113,7 @@ function Stepper({ label, value, onChange, min, max, step }: { label: string; va
 }
 
 /** Farbiger Balken: Ablauf des Programms */
-export function ProgramStrip({ steps, current }: { steps: IntervalStep[]; current?: number }) {
+export function ProgramStrip({ steps, current, onColor }: { steps: IntervalStep[]; current?: number; onColor?: boolean }) {
   const weight = (s: IntervalStep) => (s.s ? s.s : (s.m ?? 0) * 0.3);
   return (
     <View style={{ flexDirection: 'row', gap: 2, height: 12 }}>
@@ -121,8 +121,8 @@ export function ProgramStrip({ steps, current }: { steps: IntervalStep[]; curren
         <View
           key={i}
           style={{
-            flex: weight(s), backgroundColor: KIND_COLOR[s.kind], borderRadius: 3,
-            opacity: current === undefined || i === current ? 1 : i < current ? 0.25 : 0.55,
+            flex: weight(s), backgroundColor: onColor ? '#fff' : KIND_COLOR[s.kind], borderRadius: 3,
+            opacity: current === undefined || i === current ? 1 : i < current ? (onColor ? 0.2 : 0.25) : onColor ? 0.45 : 0.55,
           }}
         />
       ))}
@@ -146,7 +146,7 @@ export function IntervalBanner({ iv, steps }: { iv: IntervalLive; steps: Interva
         </Text>
       )}
       {iv.done && <Text style={{ color: '#fff' }}>Alle Intervalle geschafft. Beenden oder locker weiterlaufen.</Text>}
-      <ProgramStrip steps={steps} current={iv.idx} />
+      <ProgramStrip steps={steps} current={iv.idx} onColor />
     </View>
   );
 }

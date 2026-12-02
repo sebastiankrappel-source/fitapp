@@ -34,7 +34,7 @@ export function FormCard({ workouts, profile }: { workouts: Workout[]; profile: 
             points={c.series.map((p) => ({ x: p.x, y: p.fit }))}
             extra={[
               { points: c.series.map((p) => ({ x: p.x, y: p.fat })), color: '#DB2777', dashed: true },
-              { points: c.series.map((p) => ({ x: p.x, y: p.form })), color: l.color },
+              { points: c.series.map((p) => ({ x: p.x, y: p.form })), color: '#9CA3AF' },
             ]}
             color="#2563EB"
             height={150}
@@ -42,7 +42,7 @@ export function FormCard({ workouts, profile }: { workouts: Workout[]; profile: 
           />
         )}
         <Text style={[styles.muted, { fontSize: 12 }]}>
-          Blau = Fitness (Belastung der letzten 6 Wochen), Pink gestrichelt = Ermüdung (letzte 7 Tage), dritte Linie = Form
+          Blau = Fitness (Belastung der letzten 6 Wochen), Pink gestrichelt = Ermüdung (letzte 7 Tage), Grau = Form
           (Fitness minus Ermüdung). Trainings ohne Puls werden aus Dauer und Sportart geschätzt.
         </Text>
       </Card>

@@ -132,6 +132,7 @@ export function RunTimeline({ w, color, maxHr }: { w: Workout; color: string; ma
   const alt = near(elPts);
   const cad = near(cadPts);
   const fmtT = (t: number) => formatDuration(Math.round(t));
+  const xr: [number, number] = [w.track[0].t, w.track[w.track.length - 1].t];
   const paceOk = speed.filter((q) => q.y > 0.5);
 
   return (
@@ -163,7 +164,7 @@ export function RunTimeline({ w, color, maxHr }: { w: Workout; color: string; ma
               height={120}
               formatX={fmtT}
               formatY={(v) => (pace ? formatPace(v) : fmt(v))}
-              cursorX={cursor}
+              cursorX={cursor} xRange={xr}
               onScrub={setCursor}
             />
           </>
@@ -176,7 +177,7 @@ export function RunTimeline({ w, color, maxHr }: { w: Workout; color: string; ma
               color={colors.danger}
               height={120}
               formatX={fmtT}
-              cursorX={cursor}
+              cursorX={cursor} xRange={xr}
               onScrub={setCursor}
               bands={ZONES.map((z, k) => ({ from: z.from * maxHr, to: (ZONES[k + 1]?.from ?? 1.1) * maxHr, color: z.color }))}
             />
@@ -185,13 +186,13 @@ export function RunTimeline({ w, color, maxHr }: { w: Workout; color: string; ma
         {elPts.length > 1 && el && el.max - el.min >= 2 && (
           <>
             <Text style={styles.tileLabel}>Höhe (m)</Text>
-            <LineChart points={elPts} color="#6B7280" height={100} formatX={fmtT} cursorX={cursor} onScrub={setCursor} />
+            <LineChart points={elPts} color="#6B7280" height={100} formatX={fmtT} cursorX={cursor} xRange={xr} onScrub={setCursor} />
           </>
         )}
         {cadPts.length > 1 && (
           <>
             <Text style={styles.tileLabel}>Schrittfrequenz (Schritte/min)</Text>
-            <LineChart points={cadPts} color="#7C3AED" height={100} formatX={fmtT} cursorX={cursor} onScrub={setCursor} />
+            <LineChart points={cadPts} color="#7C3AED" height={100} formatX={fmtT} cursorX={cursor} xRange={xr} onScrub={setCursor} />
           </>
         )}
       </Card>
@@ -229,6 +230,7 @@ export function WeatherRow({ w }: { w: Workout }) {
       <Ionicons name={l.icon as keyof typeof Ionicons.glyphMap} size={20} color={colors.muted} />
       <Text style={styles.muted}>
         {l.text} · {temp} °C · {hum} % Luftfeuchte · Wind {wind} km/h
+        <Text style={{ fontSize: 11 }}> (Wetterdaten: Open-Meteo.com)</Text>
       </Text>
     </View>
   );
