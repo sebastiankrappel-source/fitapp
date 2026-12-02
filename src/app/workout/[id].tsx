@@ -1,8 +1,9 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 
-import { LineChart, RouteShape } from '@/components/charts';
+import { LineChart } from '@/components/charts';
+import { MapTrack } from '@/components/MapTrack';
 import { SportIcon } from '@/components/SportIcon';
 import { StrengthEditor } from '@/components/StrengthEditor';
 import {
@@ -37,6 +38,7 @@ import {
 import { dateKey, fmt, formatDay, formatDuration, formatKm, formatPace } from '@/lib/format';
 import { SPORTS } from '@/lib/sports';
 import { useStore, Workout } from '@/lib/store';
+import { canExport, shareWorkout } from '@/lib/exportTrack';
 import { countedSets, workoutVolume } from '@/lib/workouts';
 
 export default function WorkoutAnalysisScreen() {
@@ -234,7 +236,7 @@ export default function WorkoutAnalysisScreen() {
           <>
             <SectionTitle>Strecke</SectionTitle>
             <Card>
-              <RouteShape track={w.track} color={sport.color} />
+              <MapTrack track={w.track} color={sport.color} height={240} />
               <Text style={[styles.muted, { fontSize: 12 }]}>Grün = Start, Rot = Ziel</Text>
             </Card>
           </>
@@ -273,6 +275,24 @@ export default function WorkoutAnalysisScreen() {
                 ))}
               </Card>
             )}
+          </>
+        )}
+
+        {canExport(w) && Platform.OS === 'web' && (
+          <>
+            <SectionTitle>Exportieren</SectionTitle>
+            <Card>
+              <Text style={styles.muted}>
+                Als Datei teilen, z. B. zum Hochladen bei Strava oder zum Sichern in „Dateien“. FIT enthält Strecke, Puls und
+                Zusammenfassung, GPX ist das einfachere Format für Karten-Apps.
+              </Text>
+              <View style={styles.row}>
+                <Button title="FIT teilen" icon="share-outline" onPress={() => shareWorkout(w, 'fit')} style={{ flex: 1 }} />
+                {sport.gps && (
+                  <Button title="GPX teilen" icon="share-outline" variant="secondary" onPress={() => shareWorkout(w, 'gpx')} style={{ flex: 1 }} />
+                )}
+              </View>
+            </Card>
           </>
         )}
 

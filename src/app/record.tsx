@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { RestTimer } from '@/components/RestTimer';
+import { RunLive } from '@/components/RunLive';
 import { SensorCard } from '@/components/SensorCard';
 import { StrengthEditor } from '@/components/StrengthEditor';
 import { Button, Chip, colors, confirmAction, EmptyState, Screen, StatTile, styles } from '@/components/ui';
@@ -66,6 +67,11 @@ export default function RecordScreen() {
   return (
     <>
       <Stack.Screen options={{ title: w.name }} />
+      {sport.gps ? (
+        <Screen>
+          <RunLive w={w} onFinish={finish} onDiscard={discard} />
+        </Screen>
+      ) : (
       <Screen>
         {/* Großer Timer */}
         <View style={{ alignItems: 'center', gap: 2 }}>
@@ -153,6 +159,7 @@ export default function RecordScreen() {
         <Button title="Training verwerfen" icon="trash-outline" variant="ghost" small onPress={discard} />
         {restEndsAt && <View style={{ height: 90 }} />}
       </Screen>
+      )}
       <RestTimer endsAt={restEndsAt} onChange={setRestEndsAt} />
     </>
   );

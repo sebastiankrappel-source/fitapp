@@ -27,8 +27,7 @@ export default function TrainingScreen() {
   const startSport = (type: SportType) => {
     if (rec.active) return router.push('/record');
     confirmAction(`${SPORTS[type].label} starten?`, SPORTS[type].gps ? 'Zeit, Puls und Strecke werden aufgezeichnet.' : 'Zeit und Puls werden aufgezeichnet.', 'Starten', () => {
-      rec.start(type);
-      router.push('/record');
+      rec.start(type); // öffnet die Aufzeichnung selbst
     });
   };
 
@@ -97,8 +96,8 @@ export default function TrainingScreen() {
         icon="barbell-outline"
         variant="ghost"
         onPress={() => {
-          if (!rec.active) rec.start('strength');
-          router.push('/record');
+          if (rec.active) router.push('/record');
+          else rec.start('strength'); // öffnet die Aufzeichnung selbst
         }}
       />
 
