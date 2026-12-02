@@ -1,0 +1,123 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+
+import { ExerciseThumb } from '@/components/ExerciseDemo';
+import { SportIcon } from '@/components/SportIcon';
+import { Button, Card, colors, confirmAction, Screen, SectionTitle, styles } from '@/components/ui';
+import { formatDuration } from '@/lib/format';
+import { useRecorder } from '@/lib/recorder';
+import { MAIN_CARDIO, MORE_SPORTS, SPORTS } from '@/lib/sports';
+import { newId, Plan, SportType, useStore } from '@/lib/store';
+import { finishedWorkouts } from '@/lib/workouts';
+
+/** Wie lange ist das letzte Training mit diesem Plan her? */
+function lastUsed(planName: string, workouts: ReturnType<typeof finishedWorkouts>) {
+  const w = workouts.find((x) => x.name === planName);
+  if (!w) return 'noch nicht trainiert';
+  const days = Math.floor((Date.now() - new Date(w.startedAt).getTime()) / 86400000);
+  return days === 0 ? 'zuletzt heute' : days === 1 ? 'zuletzt gestern' : `zuletzt vor ${days} Tagen`;
+}
+
+export default function TrainingScreen() {
+  const { data, update } = useStore();
+  const rec = useRecorder();
+  const done = finishedWorkouts(data.workouts);
+
+  const startSport = (type: SportType) => {
+    if (rec.active) return router.push('/record');
+    confirmAction(`${SPORTS[type].label} starten?`, SPORTS[type].gps ? 'Zeit, Puls und Strecke werden aufgezeichnet.' : 'Zeit und Puls werden aufgezeichnet.', 'Starten', () => {
+      rec.start(type);
+      router.push('/record');
+    });
+  };
+
+  const createPlan = () => {
+    const plan: Plan = { id: newId(), name: 'Neues Workout', exercises: [] };
+    update((d) => ({ ...d, plans: [...d.plans, plan] }));
+    router.push(`/plan/edit/${plan.id}`);
+  };
+
+  return (
+    <Screen>
+      {rec.active && (
+        <Pressable onPress={() => router.push('/record')}>
+          <Card style={{ borderColor: SPORTS[rec.active.type].color, borderWidth: 2 }}>
+            <View style={styles.row}>
+              <SportIcon type={rec.active.type} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.h2}>{rec.active.pausedAt ? 'Pausiert' : 'Training läuft'}</Text>
+                <Text style={styles.muted}>{rec.active.name}</Text>
+              </View>
+              <Text style={{ fontSize: 24, fontWeight: '700', color: colors.text }}>{formatDuration(rec.elapsed)}</Text>
+            </View>
+            <Button title="Zum Training" icon="play" onPress={() => router.push('/record')} />
+          </Card>
+        </Pressable>
+      )}
+
+      <SectionTitle>Ausdauer</SectionTitle>
+      <View style={styles.row}>
+        {MAIN_CARDIO.map((type) => (
+          <Pressable
+            key={type}
+            onPress={() => startSport(type)}
+            style={({ pressed }) => [styles.card, { flex: 1, gap: 10, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <SportIcon type={type} size={24} />
+            <Text style={styles.h2}>{SPORTS[type].label}</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Outdoor · GPS & Puls</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <SectionTitle
+        right={<Button title="Erstellen" icon="add" variant="secondary" small onPress={createPlan} />}
+      >
+        Fitnessstudio
+      </SectionTitle>
+      {data.plans.map((plan) => (
+        <Pressable key={plan.id} onPress={() => router.push(`/plan/${plan.id}`)}>
+          {({ pressed }) => (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', padding: 10, opacity: pressed ? 0.7 : 1 }}>
+              <ExerciseThumb name={plan.exercises[0]?.name ?? ''} size={52} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.h2}>{plan.name}</Text>
+                <Text style={[styles.muted, { fontSize: 13 }]}>
+                  {plan.exercises.length} Übungen · {lastUsed(plan.name, done)}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+            </Card>
+          )}
+        </Pressable>
+      ))}
+      <Button
+        title="Freies Krafttraining ohne Plan"
+        icon="barbell-outline"
+        variant="ghost"
+        onPress={() => {
+          if (!rec.active) rec.start('strength');
+          router.push('/record');
+        }}
+      />
+
+      <SectionTitle>Weitere Sportarten</SectionTitle>
+      <View style={styles.tileGrid}>
+        {MORE_SPORTS.map((type) => (
+          <Pressable
+            key={type}
+            onPress={() => startSport(type)}
+            style={({ pressed }) => [styles.tile, { alignItems: 'center', gap: 6, paddingVertical: 14, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <SportIcon type={type} size={20} />
+            <Text style={[styles.text, { fontWeight: '600', fontSize: 14 }]}>{SPORTS[type].label}</Text>
+            <Text style={[styles.tileLabel, { color: SPORTS[type].gps ? colors.primaryText : colors.muted }]}>
+              {SPORTS[type].gps ? 'Outdoor · GPS' : 'Indoor'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </Screen>
+  );
+}

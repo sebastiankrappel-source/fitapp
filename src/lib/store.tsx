@@ -1,0 +1,215 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+
+import { applyTheme, ThemeMode } from './theme';
+
+// ---------- Datentypen ----------
+
+export type SportType =
+  | 'run' | 'ride' | 'strength' | 'other'
+  | 'walk' | 'hike' | 'mtb' | 'swim' | 'rowing' | 'elliptical' | 'spinning' | 'yoga' | 'hiit';
+
+/** warmup = Aufwärmsatz (zählt nicht für Bestwerte, Volumen und Verlauf) */
+export type WorkoutSet = { id: string; reps: number; weight: number; done: boolean; warmup?: boolean };
+/** linkNext = mit der nächsten Übung als Supersatz verbunden (keine Pause dazwischen) */
+export type WorkoutExercise = { id: string; name: string; sets: WorkoutSet[]; linkNext?: boolean };
+
+/** Pulswert: t = Sekunden seit Trainingsbeginn (ohne Pausen). */
+export type HrSample = { t: number; bpm: number };
+
+/** GPS-Punkt: t = Sekunden seit Trainingsbeginn (ohne Pausen), seg = Abschnitt (neu nach jeder Pause). */
+export type TrackPoint = { t: number; lat: number; lon: number; alt?: number; seg: number };
+
+export type Workout = {
+  id: string;
+  type: SportType;
+  name: string;
+  startedAt: string; // ISO-Zeitstempel
+  finishedAt?: string;
+  /** Summe aller Pausen in Millisekunden */
+  pausedMs: number;
+  /** Gesetzt, solange das Training gerade pausiert ist */
+  pausedAt?: string;
+  /** true = die Pause kam von der Auto-Pause (geht beim Weiterlaufen von selbst weiter) */
+  autoPaused?: boolean;
+  exercises: WorkoutExercise[];
+  hr: HrSample[];
+  track: TrackPoint[];
+  /** Name des Pulsgurts, falls verbunden */
+  hrDevice?: string;
+};
+
+export type PlanExercise = {
+  id: string;
+  name: string;
+  sets: number;
+  reps: number;
+  weight: number;
+  /** Anzahl Aufwärmsätze vor den Arbeitssätzen */
+  warmup?: number;
+  /** Mit der nächsten Übung als Supersatz verbunden */
+  linkNext?: boolean;
+};
+
+/** Einstellungen fürs Laufen und Radfahren (alles abschaltbar) */
+export type RunSettings = {
+  autoPause: boolean;
+  kmAnnounce: boolean;
+  zoneAlert: boolean;
+  /** Zielzone für die Ansage, 0 = Zone 1 … 4 = Zone 5 */
+  targetZone: number;
+};
+
+/** Wochenziele: Trainings gesamt, davon Krafttrainings, Outdoor-Kilometer, aktive Minuten */
+export type WeekGoals = { workouts: number; strength: number; km: number; minutes: number };
+export type Plan = { id: string; name: string; exercises: PlanExercise[] };
+
+export type BodyWeight = { date: string; kg: number }; // date = YYYY-MM-DD
+export type Meal = {
+  id: string;
+  date: string; // YYYY-MM-DD
+  name: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+};
+export type Goals = { kcal: number; protein: number; carbs: number; fat: number };
+
+/** Persönliche Werte für Pulszonen und Kalorien. 0 = automatisch. */
+export type Profile = {
+  age: number;
+  sex: 'm' | 'w';
+  weightKg: number;
+  maxHr: number;
+  restHr: number;
+};
+
+export type AppData = {
+  version: 2;
+  workouts: Workout[];
+  plans: Plan[];
+  bodyWeights: BodyWeight[];
+  meals: Meal[];
+  goals: Goals;
+  profile: Profile;
+  /** Notiz pro Übung, z. B. Sitzhöhe an der Maschine */
+  exerciseNotes: Record<string, string>;
+  /** Pausenzeit zwischen Sätzen in Sekunden */
+  restSec: number;
+  /** Darstellung: wie System, hell oder dunkel */
+  theme: ThemeMode;
+  /** Wochenziele (0 = kein Ziel) */
+  weekGoals: WeekGoals;
+  runSettings: RunSettings;
+  /** Zeitpunkt des letzten Backups (ISO) */
+  lastBackup?: string;
+};
+
+// ---------- Hilfsfunktionen ----------
+
+export function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function planExercise(name: string, sets: number, reps: number): PlanExercise {
+  return { id: newId(), name, sets, reps, weight: 0 };
+}
+
+const DEFAULT_DATA: AppData = {
+  version: 2,
+  workouts: [],
+  plans: [
+    {
+      id: 'beispiel-ganzkoerper',
+      name: 'Ganzkörper (Beispiel)',
+      exercises: [
+        planExercise('Kniebeugen', 3, 10),
+        planExercise('Bankdrücken', 3, 10),
+        planExercise('Rudern (Langhantel)', 3, 10),
+        planExercise('Schulterdrücken', 3, 10),
+        planExercise('Plank (Unterarmstütz)', 3, 1),
+      ],
+    },
+  ],
+  bodyWeights: [],
+  meals: [],
+  goals: { kcal: 2200, protein: 140, carbs: 250, fat: 70 },
+  profile: { age: 30, sex: 'm', weightKg: 75, maxHr: 0, restHr: 60 },
+  exerciseNotes: {},
+  restSec: 90,
+  theme: 'auto',
+  weekGoals: { workouts: 4, strength: 2, km: 15, minutes: 180 },
+  runSettings: { autoPause: true, kmAnnounce: true, zoneAlert: true, targetZone: 1 },
+};
+
+/** Ältere gespeicherte Daten auf das aktuelle Format bringen. */
+export function migrate(raw: Partial<AppData> & Record<string, unknown>): AppData {
+  const data = { ...DEFAULT_DATA, ...raw } as AppData;
+  data.profile = { ...DEFAULT_DATA.profile, ...data.profile };
+  data.weekGoals = { ...DEFAULT_DATA.weekGoals, ...data.weekGoals };
+  data.runSettings = { ...DEFAULT_DATA.runSettings, ...data.runSettings };
+  data.workouts = (data.workouts ?? []).map((w) => ({
+    ...w,
+    type: w.type ?? 'strength',
+    pausedMs: w.pausedMs ?? 0,
+    exercises: w.exercises ?? [],
+    hr: w.hr ?? [],
+    track: w.track ?? [],
+  }));
+  data.version = 2;
+  return data;
+}
+
+const STORAGE_KEY = 'fitapp-data-v1';
+
+// ---------- Speicher (React Context) ----------
+
+type Store = {
+  data: AppData;
+  /** Ändert die Daten. Bekommt die aktuellen Daten und gibt neue Daten zurück. */
+  update: (change: (data: AppData) => AppData) => void;
+};
+
+const StoreContext = createContext<Store | null>(null);
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<AppData | null>(null);
+
+  // Beim Start: gespeicherte Daten vom Gerät laden
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => setData(raw ? migrate(JSON.parse(raw)) : DEFAULT_DATA))
+      .catch(() => setData(DEFAULT_DATA));
+  }, []);
+
+  // Bei jeder Änderung: Daten auf dem Gerät speichern
+  useEffect(() => {
+    if (data) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
+  }, [data]);
+
+  // Darstellung (hell/dunkel) anwenden
+  const theme = data?.theme ?? 'auto';
+  useEffect(() => applyTheme(theme), [theme]);
+
+  const update = useCallback((change: (data: AppData) => AppData) => {
+    setData((current) => (current ? change(current) : current));
+  }, []);
+
+  if (!data) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
+
+  return <StoreContext.Provider value={{ data, update }}>{children}</StoreContext.Provider>;
+}
+
+export function useStore() {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('useStore muss innerhalb von <DataProvider> verwendet werden');
+  return store;
+}
