@@ -1,0 +1,128 @@
+import { router } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { bestEfforts, EFFORT_DISTANCES } from '@/lib/analysis';
+import { fitnessCurve, formLabel, predictTime, RACES, vo2History, vo2Label, currentVo2 } from '@/lib/fitness';
+import { dateKey, formatDuration, formatPace, formatShort } from '@/lib/format';
+import { SPORTS } from '@/lib/sports';
+import { Profile, Workout } from '@/lib/store';
+import { LineChart } from './charts';
+import { Card, colors, SectionTitle, styles } from './ui';
+
+const day = (v: number) => formatShort(dateKey(new Date(v)));
+
+/** Fitness, Ermüdung und Form über die letzten 90 Tage */
+export function FormCard({ workouts, profile }: { workouts: Workout[]; profile: Profile }) {
+  const c = useMemo(() => fitnessCurve(workouts, profile, 90), [workouts, profile]);
+  const l = formLabel(c.form, c.fit);
+  return (
+    <>
+      <SectionTitle>Fitness und Form</SectionTitle>
+      <Card>
+        <View style={[styles.row, { justifyContent: 'space-around' }]}>
+          <Val v={Math.round(c.fit)} l="Fitness" color="#2563EB" />
+          <Val v={Math.round(c.fat)} l="Ermüdung" color="#DB2777" />
+          <Val v={Math.round(c.form)} l="Form" color={l.color} />
+        </View>
+        <Text style={[styles.text, { fontWeight: '700', color: l.color }]}>{l.text}</Text>
+        <Text style={styles.muted}>{l.tip}</Text>
+        {c.series.length > 1 && (
+          <LineChart
+            points={c.series.map((p) => ({ x: p.x, y: p.fit }))}
+            extra={[
+              { points: c.series.map((p) => ({ x: p.x, y: p.fat })), color: '#DB2777', dashed: true },
+              { points: c.series.map((p) => ({ x: p.x, y: p.form })), color: l.color },
+            ]}
+            color="#2563EB"
+            height={150}
+            formatX={day}
+          />
+        )}
+        <Text style={[styles.muted, { fontSize: 12 }]}>
+          Blau = Fitness (Belastung der letzten 6 Wochen), Pink gestrichelt = Ermüdung (letzte 7 Tage), dritte Linie = Form
+          (Fitness minus Ermüdung). Trainings ohne Puls werden aus Dauer und Sportart geschätzt.
+        </Text>
+      </Card>
+    </>
+  );
+}
+
+/** VO2max mit Verlauf und Zielzeiten */
+export function Vo2Card({ workouts, profile }: { workouts: Workout[]; profile: Profile }) {
+  const now = useMemo(() => currentVo2(workouts, profile), [workouts, profile]);
+  const hist = useMemo(() => vo2History(workouts, profile), [workouts, profile]);
+  return (
+    <>
+      <SectionTitle>Ausdauer (VO2max)</SectionTitle>
+      <Card>
+        {now === null ? (
+          <Text style={styles.muted}>
+            Nach einem Lauf ab 15 Minuten mit Pulsgurt schätzt die App hier deine VO2max und mögliche Wettkampfzeiten.
+          </Text>
+        ) : (
+          <>
+            <View style={[styles.row, { alignItems: 'flex-end', gap: 8 }]}>
+              <Text style={{ fontSize: 40, fontWeight: '800', color: colors.text }}>{now.toFixed(1).replace('.', ',')}</Text>
+              <Text style={[styles.muted, { paddingBottom: 8 }]}>ml/kg/min · {vo2Label(now, profile)}</Text>
+            </View>
+            {hist.length > 1 && <LineChart points={hist} color={SPORTS.run.color} height={110} formatX={day} formatY={(v) => v.toFixed(0)} />}
+            <Text style={styles.h2}>Mögliche Wettkampfzeiten</Text>
+            {RACES.map((r) => {
+              const t = predictTime(now, r.m);
+              return (
+                <View key={r.m} style={styles.row}>
+                  <Text style={[styles.text, { flex: 1 }]}>{r.label}</Text>
+                  <Text style={[styles.text, { fontWeight: '700', fontVariant: ['tabular-nums'] }]}>{formatDuration(t)}</Text>
+                  <Text style={[styles.muted, { width: 80, textAlign: 'right' }]}>{formatPace((t / r.m) * 1000)} /km</Text>
+                </View>
+              );
+            })}
+            <Text style={[styles.muted, { fontSize: 12 }]}>
+              Geschätzt aus Tempo (steigungsbereinigt) und Puls deiner Läufe der letzten 30 Tage. Die Zeiten gelten bei
+              passendem Training für die Strecke. Für lange Strecken sind sie eher optimistisch.
+            </Text>
+          </>
+        )}
+      </Card>
+    </>
+  );
+}
+
+/** Persönliche Bestzeiten über alle Läufe */
+export function RecordsCard({ workouts }: { workouts: Workout[] }) {
+  const recs = useMemo(() => {
+    const best: Record<number, { s: number; id: string; date: string }> = {};
+    for (const w of workouts) {
+      if (!w.finishedAt || !SPORTS[w.type].pace || w.track.length < 10) continue;
+      for (const e of bestEfforts(w.track)) {
+        if (!best[e.m] || e.seconds < best[e.m].s) best[e.m] = { s: e.seconds, id: w.id, date: w.startedAt };
+      }
+    }
+    return EFFORT_DISTANCES.filter((d) => best[d.m]).map((d) => ({ ...d, ...best[d.m] }));
+  }, [workouts]);
+  if (!recs.length) return null;
+  return (
+    <>
+      <SectionTitle>Bestzeiten</SectionTitle>
+      <Card style={{ gap: 8 }}>
+        {recs.map((r) => (
+          <Pressable key={r.m} onPress={() => router.push(`/workout/${r.id}`)} style={styles.row}>
+            <Text style={[styles.text, { width: 110, fontWeight: '600' }]}>🏆 {r.label}</Text>
+            <Text style={[styles.text, { flex: 1, fontVariant: ['tabular-nums'] }]}>{formatDuration(Math.round(r.s))}</Text>
+            <Text style={styles.muted}>{formatShort(dateKey(new Date(r.date)))}</Text>
+          </Pressable>
+        ))}
+      </Card>
+    </>
+  );
+}
+
+function Val({ v, l, color }: { v: number; l: string; color: string }) {
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Text style={{ fontSize: 26, fontWeight: '800', color }}>{v}</Text>
+      <Text style={[styles.muted, { fontSize: 12 }]}>{l}</Text>
+    </View>
+  );
+}

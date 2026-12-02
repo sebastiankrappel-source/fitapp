@@ -1,12 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
 
 import { bestEfforts, cumulativeDistance, downsample, elevation, gradeAdjusted, Point, speedSeries, ZONES } from '@/lib/analysis';
-import { fmt, formatDuration, formatKm, formatPace } from '@/lib/format';
+import { routeHistory } from '@/lib/fitness';
+import { dateKey, fmt, formatDuration, formatKm, formatPace, formatShort } from '@/lib/format';
 import { SPORTS } from '@/lib/sports';
 import { useSensors } from '@/lib/sensors';
-import { useStore, Workout } from '@/lib/store';
+import { Profile, useStore, Workout } from '@/lib/store';
 import { fetchDem, fetchWeather, weatherLabel } from '@/lib/weather';
 import { MapTrack } from './MapTrack';
 import { LineChart } from './charts';
@@ -299,5 +301,46 @@ export function HrRecoveryCard({ w }: { w: Workout }) {
         </Text>
       )}
     </Card>
+  );
+}
+
+/** Vergleich mit früheren Läufen auf derselben Strecke */
+export function RouteCompareCard({ w, all, profile }: { w: Workout; all: Workout[]; profile: Profile }) {
+  const hist = useMemo(() => routeHistory(w, all, profile), [w, all, profile]);
+  if (hist.length < 2) return null;
+  const fastest = Math.min(...hist.map((h) => h.secs / h.dist));
+  const pace = SPORTS[w.type].pace;
+  return (
+    <>
+      <SectionTitle>Gleiche Strecke ({hist.length}×)</SectionTitle>
+      <Card style={{ gap: 8 }}>
+        <View style={styles.row}>
+          <Text style={[styles.muted, { flex: 1 }]}>Datum</Text>
+          <Text style={[styles.muted, { width: 64, textAlign: 'right' }]}>Zeit</Text>
+          <Text style={[styles.muted, { width: 64, textAlign: 'right' }]}>{pace ? '/km' : 'km/h'}</Text>
+          <Text style={[styles.muted, { width: 44, textAlign: 'right' }]}>Puls</Text>
+        </View>
+        {hist.slice(0, 8).map((h) => {
+          const me = h.id === w.id;
+          const best = h.secs / h.dist === fastest;
+          return (
+            <Pressable key={h.id} onPress={() => !me && router.push(`/workout/${h.id}`)} style={styles.row}>
+              <Text style={[styles.text, { flex: 1, fontWeight: me ? '700' : '400' }]}>
+                {me ? 'Heute' : formatShort(dateKey(new Date(h.date)))}
+                {best ? ' 🏆' : ''}
+              </Text>
+              <Text style={[styles.text, { width: 64, textAlign: 'right', fontVariant: ['tabular-nums'] }]}>{formatDuration(Math.round(h.secs))}</Text>
+              <Text style={[styles.text, { width: 64, textAlign: 'right', fontVariant: ['tabular-nums'] }]}>
+                {pace ? formatPace((h.secs / h.dist) * 1000) : fmt((h.dist / h.secs) * 3.6)}
+              </Text>
+              <Text style={[styles.text, { width: 44, textAlign: 'right', color: colors.danger }]}>{h.hr ?? '–'}</Text>
+            </Pressable>
+          );
+        })}
+        <Text style={[styles.muted, { fontSize: 12 }]}>
+          Läufe mit gleichem Start, Ziel und Verlauf. Schneller bei gleichem oder niedrigerem Puls heißt: Du bist fitter geworden.
+        </Text>
+      </Card>
+    </>
   );
 }

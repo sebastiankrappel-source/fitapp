@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
-import { BestEffortsCard, ElevationCard, HrRecoveryCard, RunTimeline, WeatherRow } from '@/components/RunAnalysis';
+import { BestEffortsCard, ElevationCard, HrRecoveryCard, RouteCompareCard, RunTimeline, WeatherRow } from '@/components/RunAnalysis';
 import { SportIcon } from '@/components/SportIcon';
 import { StrengthEditor } from '@/components/StrengthEditor';
 import {
@@ -39,6 +39,7 @@ import {
   zoneSeconds,
 } from '@/lib/analysis';
 import { dateKey, fmt, formatDay, formatDuration, formatKm, formatPace } from '@/lib/format';
+import { vo2FromWorkout } from '@/lib/fitness';
 import { SPORTS } from '@/lib/sports';
 import { useStore, Workout } from '@/lib/store';
 import { canExport, shareWorkout } from '@/lib/exportTrack';
@@ -79,6 +80,8 @@ export default function WorkoutAnalysisScreen() {
   const volume = workoutVolume(w);
   const eff = sport.pace ? efficiency(w.track, w.hr) : null;
   const tips = buildInsights(w, { zones, zoneTotal, load, drift, eff, data: data.workouts });
+  const vo2 = vo2FromWorkout(w, profile);
+  if (vo2 !== null) tips.push(`Geschätzte VO2max aus diesem Lauf: ${vo2.toFixed(1).replace('.', ',')} ml/kg/min. Den Verlauf und mögliche Wettkampfzeiten findest du unter Fortschritt.`);
 
   const change = (fn: (x: Workout) => Workout) =>
     update((d) => ({ ...d, workouts: d.workouts.map((x) => (x.id === id ? fn(x) : x)) }));
@@ -254,6 +257,8 @@ export default function WorkoutAnalysisScreen() {
         {sport.pace && <BestEffortsCard w={w} all={data.workouts} />}
 
         {sport.gps && <ElevationCard w={w} />}
+
+        {hasTrack && <RouteCompareCard w={w} all={data.workouts} profile={profile} />}
 
         {/* Krafttraining */}
         {sport.sets && (

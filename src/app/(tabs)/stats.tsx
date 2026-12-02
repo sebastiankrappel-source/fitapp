@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { FormCard, RecordsCard, Vo2Card } from '@/components/Progress';
 import {
   BarChart,
   Button,
@@ -90,6 +91,10 @@ export default function StatsScreen() {
         <StatTile label="Trainings gesamt" value={String(workouts.length)} />
         <StatTile label="Lauf-km gesamt" value={fmt(totalRunKm)} />
       </View>
+
+      <FormCard workouts={workouts} profile={profile} />
+      <Vo2Card workouts={workouts} profile={profile} />
+      <RecordsCard workouts={workouts} />
 
       <SectionTitle>Letzte 8 Wochen</SectionTitle>
       <Card>
