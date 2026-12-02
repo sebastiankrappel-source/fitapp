@@ -9,6 +9,7 @@ import { activeSeconds, trackDistance } from '@/lib/analysis';
 import { findExercise, Region } from '@/lib/exerciseLibrary';
 import { addDays, dateKey, fmt, formatDay, formatDuration, weekStart } from '@/lib/format';
 import { SPORTS } from '@/lib/sports';
+import { recoveryLabel } from '@/lib/recovery';
 import { useStore } from '@/lib/store';
 import { finishedWorkouts } from '@/lib/workouts';
 
@@ -45,6 +46,8 @@ export default function TodayScreen() {
   return (
     <Screen>
       <Text style={styles.muted}>{formatDay(today)}</Text>
+
+      <RecoveryTeaser />
 
       <SectionTitle>Belastung vom Vortag</SectionTitle>
       <Card>
@@ -138,5 +141,37 @@ function Legend({ color, label }: { color: string; label: string }) {
       <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: color }} />
       <Text style={[styles.muted, { fontSize: 13 }]}>{label}</Text>
     </View>
+  );
+}
+
+/** Erholung heute: Ergebnis der Morgenmessung oder Knopf zum Messen */
+function RecoveryTeaser() {
+  const { data } = useStore();
+  const e = data.recovery.find((x) => x.date === dateKey());
+  const l = recoveryLabel(e?.score ?? null);
+  return (
+    <Pressable onPress={() => router.push('/recovery')}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View
+          style={{
+            width: 56, height: 56, borderRadius: 28, borderWidth: 5, borderColor: e ? l.color : colors.border,
+            alignItems: 'center', justifyContent: 'center',
+          }}
+        >
+          {e ? (
+            <Text style={{ fontSize: 18, fontWeight: '800', color: l.color }}>{e.score ?? '–'}</Text>
+          ) : (
+            <Ionicons name="heart-outline" size={24} color={colors.muted} />
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.text, { fontWeight: '700' }]}>{e ? `Erholung: ${l.text}` : 'Erholung messen'}</Text>
+          <Text style={[styles.muted, { fontSize: 13 }]}>
+            {e ? `HRV ${e.hrv} ms · Ruhepuls ${e.rhr} bpm` : '2½ Minuten mit dem Pulsgurt, am besten direkt nach dem Aufwachen'}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+      </Card>
+    </Pressable>
   );
 }

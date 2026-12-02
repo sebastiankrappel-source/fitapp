@@ -50,7 +50,31 @@ export type Workout = {
   dem?: { i: number[]; alt: number[] };
   /** Schrittfrequenz (Schritte pro Minute) aus dem Bewegungssensor */
   cadence?: { t: number; spm: number }[];
+  /** Laufschuh (id aus data.shoes) */
+  shoeId?: string;
+  /** Intervall-Programm, mit dem gelaufen wurde */
+  interval?: { name: string; steps: IntervalStep[] };
+  /** Abschnitte des Intervall-Programms (Start/Ende in aktiven Sekunden) */
+  laps?: { label: string; kind: IntervalStep['kind']; t0: number; t1: number }[];
 };
+
+/** Ein Abschnitt eines Intervall-Trainings: nach Strecke (m) oder Zeit (s) */
+export type IntervalStep = { kind: 'warmup' | 'work' | 'rest' | 'cooldown'; m?: number; s?: number };
+
+/** Erholungsmessung am Morgen */
+export type RecoveryEntry = {
+  date: string; // YYYY-MM-DD
+  /** Ruhepuls */
+  rhr: number;
+  /** Herzfrequenzvariabilität (RMSSD in ms) */
+  hrv: number;
+  /** Schlaf: 1 = schlecht, 2 = mittel, 3 = gut */
+  sleep?: 1 | 2 | 3;
+  /** 0–100, null solange noch keine Vergleichswerte da sind */
+  score: number | null;
+};
+
+export type Shoe = { id: string; name: string; limitKm: number; startKm: number; retired?: boolean };
 
 export type Weather = { temp: number; hum: number; wind: number; code: number };
 
@@ -123,6 +147,16 @@ export type AppData = {
   mapLayer: MapLayer;
   /** Zeitpunkt des letzten Backups (ISO) */
   lastBackup?: string;
+  recovery: RecoveryEntry[];
+  shoes: Shoe[];
+  /** Neue Läufe bekommen automatisch diesen Schuh */
+  defaultShoe?: string;
+  /** Schritte pro Tag (aus Apple Health importiert) */
+  steps: Record<string, number>;
+  /** Aktiver Trainingsplan */
+  runPlan?: { id: string; start: string };
+  /** Schon gefeierte Abzeichen */
+  badgesSeen?: string[];
 };
 
 // ---------- Hilfsfunktionen ----------
@@ -161,6 +195,9 @@ const DEFAULT_DATA: AppData = {
   weekGoals: { workouts: 4, strength: 2, km: 15, minutes: 180 },
   runSettings: { autoPause: true, kmAnnounce: true, zoneAlert: true, targetZone: 1 },
   mapLayer: 'karte',
+  recovery: [],
+  shoes: [],
+  steps: {},
 };
 
 /** Ältere gespeicherte Daten auf das aktuelle Format bringen. */
@@ -177,6 +214,9 @@ export function migrate(raw: Partial<AppData> & Record<string, unknown>): AppDat
     hr: w.hr ?? [],
     track: w.track ?? [],
   }));
+  data.recovery = data.recovery ?? [];
+  data.shoes = data.shoes ?? [];
+  data.steps = data.steps ?? {};
   data.version = 2;
   return data;
 }

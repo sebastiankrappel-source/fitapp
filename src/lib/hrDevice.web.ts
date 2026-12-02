@@ -43,10 +43,19 @@ export function hrSupport(): { ok: boolean; reason?: string } {
 /** Pulswert aus der Bluetooth-Nachricht lesen (8 oder 16 Bit, je nach Flag). */
 function parseHeartRate(view: DataView) {
   const flags = view.getUint8(0);
-  return flags & 0x01 ? view.getUint16(1, true) : view.getUint8(1);
+  const wide = flags & 0x01;
+  const bpm = wide ? view.getUint16(1, true) : view.getUint8(1);
+  // Danach optional Energie (2 Byte), dann RR-Abstände in 1/1024 s
+  let off = wide ? 3 : 2;
+  if (flags & 0x08) off += 2;
+  const rr: number[] = [];
+  if (flags & 0x10) {
+    for (; off + 1 < view.byteLength; off += 2) rr.push(Math.round((view.getUint16(off, true) / 1024) * 1000));
+  }
+  return { bpm, rr };
 }
 
-export async function connectHeartRate({ onBpm, onDisconnect }: HrHandlers): Promise<HrConnection> {
+export async function connectHeartRate({ onBpm, onRr, onDisconnect }: HrHandlers): Promise<HrConnection> {
   const bt = bluetooth();
   if (!bt) throw new Error(hrSupport().reason);
 
@@ -57,8 +66,9 @@ export async function connectHeartRate({ onBpm, onDisconnect }: HrHandlers): Pro
   const listener = (e: Event) => {
     const value = (e.target as Characteristic).value;
     if (value) {
-      const bpm = parseHeartRate(value);
+      const { bpm, rr } = parseHeartRate(value);
       if (bpm > 0) onBpm(bpm);
+      if (rr.length && onRr) onRr(rr);
     }
   };
 

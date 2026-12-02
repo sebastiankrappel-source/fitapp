@@ -44,6 +44,11 @@ export default function RootLayout() {
               <Stack.Screen name="group/[name]" options={{ title: 'Übungen' }} />
               <Stack.Screen name="exercise/[name]" options={{ title: 'Übung' }} />
               <Stack.Screen name="profile" options={{ title: 'Profil & Einstellungen' }} />
+              <Stack.Screen name="recovery" options={{ title: 'Erholung' }} />
+              <Stack.Screen name="heatmap" options={{ title: 'Alle Strecken' }} />
+              <Stack.Screen name="runplan" options={{ title: 'Trainingsplan' }} />
+              <Stack.Screen name="shoes" options={{ title: 'Laufschuhe' }} />
+              <Stack.Screen name="steps" options={{ title: 'Schritte' }} />
             </Stack>
           </ThemeProvider>
         </RecorderProvider>
