@@ -40,3 +40,7 @@ export function watchDemoLocation(onFix: (f: Fix) => void, speed: number) {
   }, 1000);
   return () => clearInterval(id);
 }
+
+export function permissionHelp() {
+  return 'Kein Zugriff auf den Standort. Bitte in den Einstellungen erlauben.';
+}

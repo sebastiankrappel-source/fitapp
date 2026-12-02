@@ -8,7 +8,11 @@ import { applyTheme, ThemeMode } from './theme';
 
 export type SportType =
   | 'run' | 'ride' | 'strength' | 'other'
-  | 'walk' | 'hike' | 'mtb' | 'swim' | 'rowing' | 'elliptical' | 'spinning' | 'yoga' | 'hiit';
+  | 'walk' | 'hike' | 'mtb' | 'swim' | 'rowing' | 'elliptical' | 'spinning' | 'yoga' | 'hiit'
+  | 'trailrun' | 'nordicwalk' | 'roadbike' | 'inline' | 'golf' | 'horse'
+  | 'openwater' | 'sup' | 'kayak' | 'xcski' | 'ski' | 'snowboard'
+  | 'treadmill' | 'stairs' | 'pilates' | 'mobility' | 'functional' | 'circuit' | 'jumprope' | 'dance' | 'boxing' | 'martial' | 'climbing'
+  | 'tennis' | 'badminton' | 'squash' | 'tabletennis' | 'soccer' | 'basketball' | 'volleyball' | 'handball';
 
 /** warmup = Aufwärmsatz (zählt nicht für Bestwerte, Volumen und Verlauf) */
 export type WorkoutSet = { id: string; reps: number; weight: number; done: boolean; warmup?: boolean };
@@ -61,6 +65,8 @@ export type RunSettings = {
   targetZone: number;
 };
 
+export type MapLayer = 'karte' | 'luftbild';
+
 /** Wochenziele: Trainings gesamt, davon Krafttrainings, Outdoor-Kilometer, aktive Minuten */
 export type WeekGoals = { workouts: number; strength: number; km: number; minutes: number };
 export type Plan = { id: string; name: string; exercises: PlanExercise[] };
@@ -103,6 +109,8 @@ export type AppData = {
   /** Wochenziele (0 = kein Ziel) */
   weekGoals: WeekGoals;
   runSettings: RunSettings;
+  /** Kartenansicht: Straßenkarte oder Luftbild */
+  mapLayer: MapLayer;
   /** Zeitpunkt des letzten Backups (ISO) */
   lastBackup?: string;
 };
@@ -142,6 +150,7 @@ const DEFAULT_DATA: AppData = {
   theme: 'auto',
   weekGoals: { workouts: 4, strength: 2, km: 15, minutes: 180 },
   runSettings: { autoPause: true, kmAnnounce: true, zoneAlert: true, targetZone: 1 },
+  mapLayer: 'karte',
 };
 
 /** Ältere gespeicherte Daten auf das aktuelle Format bringen. */

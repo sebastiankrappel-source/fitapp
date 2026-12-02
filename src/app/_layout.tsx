@@ -36,6 +36,7 @@ export default function RootLayout() {
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="start/[type]" options={{ title: 'Start' }} />
               <Stack.Screen name="record" options={{ title: 'Training' }} />
               <Stack.Screen name="workout/[id]" options={{ title: 'Auswertung' }} />
               <Stack.Screen name="plan/[id]" options={{ title: 'Workout' }} />

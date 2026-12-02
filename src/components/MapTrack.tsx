@@ -1,11 +1,20 @@
 import { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
-import { TrackPoint } from '@/lib/store';
+import { MapLayer, TrackPoint, useStore } from '@/lib/store';
 import { colors } from './ui';
 
 const TILE = 256;
+
+const LAYERS: Record<MapLayer, { label: string; url: (z: number, x: number, y: number) => string; credit: string }> = {
+  karte: { label: 'Karte', url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, credit: '© OpenStreetMap' },
+  luftbild: {
+    label: 'Luftbild',
+    url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+    credit: 'Luftbild © Esri, Maxar, Earthstar Geographics',
+  },
+};
 
 /** Längen-/Breitengrad → Pixel auf der Weltkarte bei Zoomstufe z */
 function project(lat: number, lon: number, z: number) {
@@ -27,6 +36,8 @@ export function MapTrack({ track, height = 200, color = colors.primary, here, li
   live?: boolean;
 }) {
   const [width, setWidth] = useState(0);
+  const { data, update } = useStore();
+  const layer = LAYERS[data.mapLayer] ?? LAYERS.karte;
   const pts = track.length ? track : here ? [{ ...here, t: 0, seg: 0 }] : [];
 
   let content = null;
@@ -55,7 +66,7 @@ export function MapTrack({ track, height = 200, color = colors.primary, here, li
       for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + height) / TILE); ty++) {
         if (ty < 0 || ty >= max) continue;
         const wx = ((tx % max) + max) % max;
-        tiles.push({ key: `${tx}-${ty}`, x: tx * TILE - left, y: ty * TILE - top, url: `https://tile.openstreetmap.org/${z}/${wx}/${ty}.png` });
+        tiles.push({ key: `${tx}-${ty}`, x: tx * TILE - left, y: ty * TILE - top, url: layer.url(z, wx, ty) });
       }
     }
 
@@ -107,8 +118,24 @@ export function MapTrack({ track, height = 200, color = colors.primary, here, li
           Warte auf GPS …
         </Text>
       )}
+      <View style={{ position: 'absolute', left: 8, top: 8, flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, padding: 3 }}>
+        {(Object.keys(LAYERS) as MapLayer[]).map((k) => {
+          const on = (data.mapLayer ?? 'karte') === k;
+          return (
+            <Pressable
+              key={k}
+              onPress={() => update((d) => ({ ...d, mapLayer: k }))}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: on ? '#4F46E5' : 'transparent' }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '600', color: on ? '#fff' : '#333' }}>{LAYERS[k].label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <Text style={{ position: 'absolute', right: 6, bottom: 4, fontSize: 10, color: '#333', backgroundColor: 'rgba(255,255,255,0.7)', paddingHorizontal: 4, borderRadius: 4 }}>
-        © OpenStreetMap
+        {layer.credit}
       </Text>
     </View>
   );

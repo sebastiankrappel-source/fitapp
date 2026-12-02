@@ -4,10 +4,10 @@ import { Pressable, Text, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/ExerciseDemo';
 import { SportIcon } from '@/components/SportIcon';
-import { Button, Card, colors, confirmAction, Screen, SectionTitle, styles } from '@/components/ui';
+import { Button, Card, colors, Screen, SectionTitle, styles } from '@/components/ui';
 import { formatDuration } from '@/lib/format';
 import { useRecorder } from '@/lib/recorder';
-import { MAIN_CARDIO, MORE_SPORTS, SPORTS } from '@/lib/sports';
+import { CATEGORIES, MAIN_CARDIO, MORE_SPORTS, SPORTS } from '@/lib/sports';
 import { newId, Plan, SportType, useStore } from '@/lib/store';
 import { finishedWorkouts } from '@/lib/workouts';
 
@@ -24,11 +24,10 @@ export default function TrainingScreen() {
   const rec = useRecorder();
   const done = finishedWorkouts(data.workouts);
 
+  // Erst die Vorbereitung (GPS, Pulsgurt, Einstellungen), gestartet wird dort mit „Start“
   const startSport = (type: SportType) => {
     if (rec.active) return router.push('/record');
-    confirmAction(`${SPORTS[type].label} starten?`, SPORTS[type].gps ? 'Zeit, Puls und Strecke werden aufgezeichnet.' : 'Zeit und Puls werden aufgezeichnet.', 'Starten', () => {
-      rec.start(type); // öffnet die Aufzeichnung selbst
-    });
+    router.push(`/start/${type}`);
   };
 
   const createPlan = () => {
@@ -102,21 +101,26 @@ export default function TrainingScreen() {
       />
 
       <SectionTitle>Weitere Sportarten</SectionTitle>
-      <View style={styles.tileGrid}>
-        {MORE_SPORTS.map((type) => (
-          <Pressable
-            key={type}
-            onPress={() => startSport(type)}
-            style={({ pressed }) => [styles.tile, { alignItems: 'center', gap: 6, paddingVertical: 14, opacity: pressed ? 0.7 : 1 }]}
-          >
-            <SportIcon type={type} size={20} />
-            <Text style={[styles.text, { fontWeight: '600', fontSize: 14 }]}>{SPORTS[type].label}</Text>
-            <Text style={[styles.tileLabel, { color: SPORTS[type].gps ? colors.primaryText : colors.muted }]}>
-              {SPORTS[type].gps ? 'Outdoor · GPS' : 'Indoor'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      {CATEGORIES.map((c) => (
+        <View key={c.key} style={{ gap: 8 }}>
+          <Text style={[styles.muted, { fontWeight: '700', fontSize: 13 }]}>{c.label.toUpperCase()}</Text>
+          <View style={styles.tileGrid}>
+            {MORE_SPORTS.filter((t) => SPORTS[t].cat === c.key).map((type) => (
+              <Pressable
+                key={type}
+                onPress={() => startSport(type)}
+                style={({ pressed }) => [styles.tile, { alignItems: 'center', gap: 6, paddingVertical: 14, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <SportIcon type={type} size={20} />
+                <Text style={[styles.text, { fontWeight: '600', fontSize: 14, textAlign: 'center' }]}>{SPORTS[type].label}</Text>
+                <Text style={[styles.tileLabel, { color: SPORTS[type].gps ? colors.primaryText : colors.muted }]}>
+                  {SPORTS[type].gps ? 'Outdoor · GPS' : 'Indoor'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
     </Screen>
   );
 }

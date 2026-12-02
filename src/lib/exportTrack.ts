@@ -52,7 +52,7 @@ export function toGpx(w: Workout) {
     if (!segs.has(p.seg)) segs.set(p.seg, []);
     segs.get(p.seg)!.push(pt);
   });
-  const type = { run: 'running', ride: 'cycling', walk: 'walking', hike: 'hiking', mtb: 'cycling' }[w.type as string] ?? 'other';
+  const type = ({ run: 'running', trailrun: 'running', ride: 'cycling', roadbike: 'cycling', mtb: 'cycling', walk: 'walking', nordicwalk: 'walking', hike: 'hiking' } as Record<string, string>)[w.type] ?? 'other';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="FitApp" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
 <metadata><time>${w.startedAt}</time></metadata>
@@ -137,7 +137,7 @@ export function toFit(w: Workout) {
   const cum = cumulativeDistance(w.track);
   const dist = cum.length ? cum[cum.length - 1] : 0;
   const activeMs = end - start - w.pausedMs;
-  const sport = { run: 1, walk: 11, hike: 17, ride: 2, mtb: 2, swim: 5, rowing: 15 }[w.type as string] ?? 0;
+  const sport = ({ run: 1, trailrun: 1, treadmill: 1, walk: 11, nordicwalk: 11, hike: 17, ride: 2, roadbike: 2, mtb: 2, spinning: 2, swim: 5, openwater: 5, rowing: 15, xcski: 12, ski: 13, snowboard: 14 } as Record<string, number>)[w.type] ?? 0;
   const bpms = w.hr.map((h) => h.bpm);
   const avgHr = bpms.length ? Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length) : null;
   const maxHr = bpms.length ? Math.max(...bpms) : null;

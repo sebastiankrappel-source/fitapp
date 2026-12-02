@@ -24,11 +24,17 @@ function bluetooth(): Bluetooth | undefined {
   return typeof navigator !== 'undefined' ? (navigator as Navigator & { bluetooth?: Bluetooth }).bluetooth : undefined;
 }
 
+const isIos = () =>
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
 export function hrSupport(): { ok: boolean; reason?: string } {
   if (!bluetooth()) {
     return {
       ok: false,
-      reason: 'Dieser Browser kann kein Bluetooth. Öffne die App in Microsoft Edge oder Google Chrome.',
+      reason: isIos()
+        ? 'Auf dem iPhone können Safari und Chrome kein Bluetooth (Apple erlaubt es nicht). Öffne die App im kostenlosen Browser „Bluefy“ aus dem App Store, dann klappt der Pulsgurt. Tipp: Deine Daten in Bluefy sind getrennt von Safari, nutze am besten nur Bluefy oder übertrage sie per Backup.'
+        : 'Dieser Browser kann kein Bluetooth. Öffne die App in Google Chrome oder Microsoft Edge (am PC oder Android-Handy).',
     };
   }
   return { ok: true };

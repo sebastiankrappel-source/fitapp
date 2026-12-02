@@ -22,7 +22,9 @@ type Recorder = {
   distance: number;
   speed: number;
   gps: GpsState;
-  start: (type: SportType, plan?: Plan) => void;
+  /** Genauigkeit des letzten GPS-Punkts in Metern */
+  gpsAcc: number | null;
+  start: (type: SportType, plan?: Plan, opts?: { replace?: boolean }) => void;
   pause: () => void;
   resume: () => void;
   finish: () => string | undefined;
@@ -56,6 +58,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const [distance, setDistance] = useState(0);
   const [speed, setSpeed] = useState(0);
   const [gps, setGps] = useState<GpsState>('off');
+  const [gpsAcc, setGpsAcc] = useState<number | null>(null);
 
   const changeActive = useCallback(
     (fn: (w: Workout) => Workout) => {
@@ -188,7 +191,11 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     const onFix = (f: { lat: number; lon: number; alt?: number; acc?: number }) => {
       const w = activeRef.current;
       if (!w) return;
-      if (f.acc !== undefined && f.acc > 40) return; // zu ungenau
+      setGpsAcc(f.acc ?? null);
+      if (f.acc !== undefined && f.acc > 40) {
+        setGps('weak'); // zu ungenau zum Aufzeichnen
+        return;
+      }
       lastFixAt.current = Date.now();
       setGps('ok');
       if (w.pausedAt) {
@@ -215,7 +222,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, useGps, gpsOn, sensors.demo]);
 
-  const start = (type: SportType, plan?: Plan) => {
+  const start = (type: SportType, plan?: Plan, opts?: { replace?: boolean }) => {
     if (activeRef.current) {
       router.push('/record');
       return;
@@ -232,7 +239,8 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     zoneSince.current = { dir: 0, since: Date.now() };
     lastZoneAlert.current = 0;
     update((d) => ({ ...d, workouts: [...d.workouts, w] }));
-    router.push('/record');
+    if (opts?.replace) router.replace('/record');
+    else router.push('/record');
   };
 
   const pause = () => {
@@ -268,7 +276,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <RecorderContext.Provider value={{ active, elapsed, distance, speed, gps, start, pause, resume, finish, discard }}>
+    <RecorderContext.Provider value={{ active, elapsed, distance, speed, gps, gpsAcc, start, pause, resume, finish, discard }}>
       {children}
     </RecorderContext.Provider>
   );

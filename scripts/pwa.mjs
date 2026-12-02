@@ -71,7 +71,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   // Übungsbilder und Kartenkacheln: einmal geladen, danach auch offline da
-  if (url.hostname === 'raw.githubusercontent.com' || url.hostname.endsWith('tile.openstreetmap.org')) {
+  if (url.hostname === 'raw.githubusercontent.com' || url.hostname.endsWith('tile.openstreetmap.org') || url.hostname === 'server.arcgisonline.com') {
     e.respondWith(
       caches.open(IMG_CACHE).then((c) =>
         c.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok || res.type === 'opaque') c.put(req, res.clone()); return res; })),

@@ -1,0 +1,70 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Text, View } from 'react-native';
+
+import { MapTrack } from '@/components/MapTrack';
+import { RunSettingsCard } from '@/components/RunLive';
+import { SensorCard } from '@/components/SensorCard';
+import { SportIcon } from '@/components/SportIcon';
+import { Button, colors, confirmAction, EmptyState, Screen, styles } from '@/components/ui';
+import { gpsLabel, useGpsPreview } from '@/lib/gpsPreview';
+import { useRecorder } from '@/lib/recorder';
+import { useSensors } from '@/lib/sensors';
+import { SPORTS } from '@/lib/sports';
+import { SportType } from '@/lib/store';
+
+/** Vorbereitung vor dem Start: GPS abwarten, Pulsgurt verbinden, Einstellungen – dann selbst starten. */
+export default function StartScreen() {
+  const { type } = useLocalSearchParams<{ type: SportType }>();
+  const sport = SPORTS[type as SportType];
+  const rec = useRecorder();
+  const sensors = useSensors();
+  const gps = useGpsPreview(!!sport?.gps && !rec.active, sensors.demo);
+
+  if (!sport) {
+    return (
+      <Screen>
+        <EmptyState icon="alert-circle-outline" text="Diese Sportart gibt es nicht." />
+      </Screen>
+    );
+  }
+
+  const label = gpsLabel(gps.state, gps.fix?.acc);
+  const toneColor = label.tone === 'ok' ? colors.success : label.tone === 'warn' ? colors.muted : colors.danger;
+
+  const go = () => rec.start(type as SportType, undefined, { replace: true });
+  const start = () => {
+    if (rec.active) return router.replace('/record');
+    if (sport.gps && gps.state !== 'ok' && !sensors.demo) {
+      confirmAction(
+        'GPS noch nicht bereit',
+        'Ohne gutes GPS-Signal fehlen am Anfang Strecke und Tempo. Trotzdem starten?',
+        'Starten',
+        go,
+      );
+    } else go();
+  };
+
+  return (
+    <>
+      <Stack.Screen options={{ title: sport.label }} />
+      <Screen>
+        {sport.gps && (
+          <>
+            <MapTrack track={[]} here={gps.fix ?? undefined} height={260} color={sport.color} live />
+            <Text style={{ fontSize: 14, fontWeight: '600', color: toneColor }}>● {label.text}</Text>
+          </>
+        )}
+        {!sport.gps && (
+          <View style={[styles.row, { gap: 12 }]}>
+            <SportIcon type={type as SportType} size={28} />
+            <Text style={[styles.muted, { flex: 1 }]}>Indoor: Es werden Zeit und Puls aufgezeichnet.</Text>
+          </View>
+        )}
+
+        <SensorCard compact />
+        <Button title={rec.active ? 'Zum laufenden Training' : 'Start'} icon="play" onPress={start} style={{ paddingVertical: 18 }} />
+        {sport.gps && <RunSettingsCard />}
+      </Screen>
+    </>
+  );
+}

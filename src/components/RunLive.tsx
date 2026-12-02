@@ -5,6 +5,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 
 import { effectiveProfile, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
 import { fmt, formatDuration, formatKm, formatPace } from '@/lib/format';
+import { gpsLabel } from '@/lib/gpsPreview';
 import { useRecorder } from '@/lib/recorder';
 import { useSensors } from '@/lib/sensors';
 import { SPORTS } from '@/lib/sports';
@@ -34,9 +35,9 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
   const speedAvg = sport.pace ? formatPace(1000 / avgSpeed) : fmt(avgSpeed * 3.6);
   const unit = sport.pace ? '/km' : 'km/h';
 
-  const gpsText =
-    rec.gps === 'ok' ? 'GPS gut' : rec.gps === 'searching' ? 'GPS wird gesucht …' : rec.gps === 'off' ? 'kein GPS' : rec.gps;
-  const gpsColor = rec.gps === 'ok' ? colors.success : rec.gps === 'searching' ? colors.muted : colors.danger;
+  const gl = gpsLabel(rec.gps, rec.gpsAcc);
+  const gpsText = rec.gps === 'off' ? 'kein GPS' : gl.text;
+  const gpsColor = gl.tone === 'ok' ? colors.success : gl.tone === 'warn' ? colors.muted : colors.danger;
 
   return (
     <>
