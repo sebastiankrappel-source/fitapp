@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { ExerciseThumb } from '@/components/ExerciseDemo';
 import { SportIcon } from '@/components/SportIcon';
 import { Button, Card, colors, Screen, SectionTitle, styles } from '@/components/ui';
+import { planStatus, RUN_PLANS } from '@/lib/runPlans';
 import { formatDuration } from '@/lib/format';
 import { useRecorder } from '@/lib/recorder';
 import { CATEGORIES, MAIN_CARDIO, MORE_SPORTS, SPORTS } from '@/lib/sports';
@@ -68,6 +69,7 @@ export default function TrainingScreen() {
           </Pressable>
         ))}
       </View>
+      <PlanLink />
 
       <SectionTitle
         right={<Button title="Erstellen" icon="add" variant="secondary" small onPress={createPlan} />}
@@ -122,5 +124,35 @@ export default function TrainingScreen() {
         </View>
       ))}
     </Screen>
+  );
+}
+
+/** Trainingsplan: nächste Einheit oder Hinweis zum Starten eines Plans */
+function PlanLink() {
+  const { data } = useStore();
+  const plan = data.runPlan ? RUN_PLANS.find((p) => p.id === data.runPlan!.id) : undefined;
+  let text = 'Pläne für 5 km, 10 km und Halbmarathon mit Intervallen';
+  let title = 'Laufplan starten';
+  if (plan && data.runPlan) {
+    const st = planStatus(plan, data.runPlan.start, data.workouts);
+    title = plan.name;
+    if (st.weekIdx < 0) text = 'Startet am Montag';
+    else if (st.finished) text = 'Plan abgeschlossen';
+    else {
+      const next = st.weeks[st.weekIdx].sessions.find((x) => !x.done);
+      text = next ? `Woche ${st.weekIdx + 1} · Als Nächstes: ${next.title}` : `Woche ${st.weekIdx + 1} geschafft`;
+    }
+  }
+  return (
+    <Pressable onPress={() => router.push('/runplan')}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+        <Ionicons name="calendar-outline" size={24} color={colors.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.text, { fontWeight: '700' }]}>{title}</Text>
+          <Text style={[styles.muted, { fontSize: 13 }]}>{text}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+      </Card>
+    </Pressable>
   );
 }
