@@ -55,7 +55,7 @@ export type Workout = {
   /** Intervall-Programm, mit dem gelaufen wurde */
   interval?: { name: string; steps: IntervalStep[] };
   /** Abschnitte des Intervall-Programms (Start/Ende in aktiven Sekunden) */
-  laps?: { label: string; kind: IntervalStep['kind']; t0: number; t1: number }[];
+  laps?: { label: string; kind: IntervalStep['kind']; t0: number; t1: number; d0: number; d1: number }[];
 };
 
 /** Ein Abschnitt eines Intervall-Trainings: nach Strecke (m) oder Zeit (s) */

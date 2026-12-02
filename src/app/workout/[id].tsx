@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
+import { IntervalResults } from '@/components/Intervals';
 import { BestEffortsCard, ElevationCard, HrRecoveryCard, RouteCompareCard, RunTimeline, WeatherRow } from '@/components/RunAnalysis';
 import { SportIcon } from '@/components/SportIcon';
 import { StrengthEditor } from '@/components/StrengthEditor';
@@ -177,6 +178,8 @@ export default function WorkoutAnalysisScreen() {
             Keine Pulsdaten – verbinde beim nächsten Mal vorher deinen Pulsgurt.
           </Text>
         )}
+
+        <IntervalResults w={w} />
 
         {hasTrack && <RunTimeline w={w} color={sport.color} maxHr={maxHr} />}
 

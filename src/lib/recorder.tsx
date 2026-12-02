@@ -10,7 +10,8 @@ import { watchDemoLocation, watchLocation } from './location';
 import { useSensors } from './sensors';
 import { speak, spokenDuration } from './speak';
 import { SPORTS } from './sports';
-import { HrSample, Plan, SportType, TrackPoint, useStore, Workout } from './store';
+import { announceStep, KIND_LABEL, workNumber } from './intervals';
+import { HrSample, IntervalStep, Plan, SportType, TrackPoint, useStore, Workout } from './store';
 import { createWorkout } from './workouts';
 
 /** 'off' = kein GPS, 'searching' = wartet auf Signal, 'ok' = läuft, sonst Fehlermeldung */
@@ -24,11 +25,25 @@ type Recorder = {
   gps: GpsState;
   /** Genauigkeit des letzten GPS-Punkts in Metern */
   gpsAcc: number | null;
-  start: (type: SportType, plan?: Plan, opts?: { replace?: boolean }) => void;
+  start: (type: SportType, plan?: Plan, opts?: StartOptions) => void;
+  /** Aktueller Abschnitt des Intervall-Trainings */
+  interval: IntervalLive | null;
   pause: () => void;
   resume: () => void;
   finish: () => string | undefined;
   discard: () => void;
+};
+
+export type StartOptions = { replace?: boolean; interval?: { name: string; steps: IntervalStep[] }; shoeId?: string };
+export type IntervalLive = {
+  idx: number;
+  step: IntervalStep | null;
+  label: string;
+  /** verbleibende Sekunden oder Meter */
+  left: number;
+  unit: 's' | 'm';
+  next: IntervalStep | null;
+  done: boolean;
 };
 
 const RecorderContext = createContext<Recorder | null>(null);
@@ -59,6 +74,8 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const [speed, setSpeed] = useState(0);
   const [gps, setGps] = useState<GpsState>('off');
   const [gpsAcc, setGpsAcc] = useState<number | null>(null);
+  const [interval, setInterval_] = useState<IntervalLive | null>(null);
+  const ivAnnounced = useRef<{ start: number; warn: number }>({ start: -1, warn: -1 });
 
   const changeActive = useCallback(
     (fn: (w: Workout) => Workout) => {
@@ -97,20 +114,60 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       setDistance(dist);
       setSpeed(w.pausedAt ? 0 : recentSpeed(fullTrack));
       if (!w.pausedAt && SPORTS[w.type].gps) coach(w, fullTrack, dist, seconds);
+      if (w.interval) intervalTick(w, dist, seconds);
+      else setInterval_(null);
       if (++tick % 5 === 0) flush();
     }, 1000);
     return () => clearInterval(id);
   }, [activeId, flush, sensors.latest]);
 
+  /** Intervall-Training: Abschnitt prüfen, weiterschalten und ansagen. */
+  const intervalTick = (w: Workout, dist: number, seconds: number) => {
+    const steps = w.interval!.steps;
+    const laps = w.laps ?? [];
+    const idx = laps.length;
+    const t0 = laps.length ? laps[laps.length - 1].t1 : 0;
+    const d0 = laps.length ? laps[laps.length - 1].d1 : 0;
+    const step = steps[idx] ?? null;
+    if (ivAnnounced.current.start < idx && !w.pausedAt) {
+      ivAnnounced.current.start = idx;
+      if (idx === 0) speak(announceStep(steps, 0));
+    }
+    if (!step) {
+      setInterval_({ idx, step: null, label: 'Geschafft', left: 0, unit: 's', next: null, done: true });
+      return;
+    }
+    const unit = step.m ? 'm' : 's';
+    const left = step.m ? step.m - (dist - d0) : (step.s ?? 0) - (seconds - t0);
+    const { n, total } = workNumber(steps, idx);
+    const label = step.kind === 'work' ? `${KIND_LABEL.work} ${n} von ${total}` : KIND_LABEL[step.kind];
+    setInterval_({ idx, step, label, left: Math.max(0, left), unit, next: steps[idx + 1] ?? null, done: false });
+    if (w.pausedAt) return;
+    // Vorwarnung: 10 s bzw. 100 m vor Ende
+    if (ivAnnounced.current.warn < idx && ((unit === 's' && left <= 10 && (step.s ?? 0) >= 30) || (unit === 'm' && left <= 100 && (step.m ?? 0) >= 400))) {
+      ivAnnounced.current.warn = idx;
+      speak(unit === 's' ? 'Noch 10 Sekunden' : 'Noch 100 Meter');
+    }
+    if (left <= 0) {
+      const lap = { label, kind: step.kind, t0, t1: seconds, d0, d1: dist };
+      changeActive((x) => ((x.laps ?? []).length === idx ? { ...x, laps: [...(x.laps ?? []), lap] } : x));
+      ivAnnounced.current.start = idx + 1;
+      speak(announceStep(steps, idx + 1, { seconds: seconds - t0, meters: dist - d0 }));
+    }
+  };
+
   /** Auto-Pause, Kilometer-Ansage und Pulszonen-Warnung (jede Sekunde während der Bewegung). */
   const coach = (w: Workout, track: TrackPoint[], dist: number, seconds: number) => {
     const set = dataRef.current.runSettings;
     const now = Date.now();
+    // Bei Intervallen: keine Auto-Pause in Trabpausen, keine km-/Zonen-Ansagen dazwischen
+    const ivStep = w.interval ? w.interval.steps[(w.laps ?? []).length] : undefined;
+    const inInterval = !!w.interval && !!ivStep;
 
     // Auto-Pause: GPS ist frisch, aber du bewegst dich seit 10 s kaum noch
     const segPts = track.filter((p) => p.seg === segRef.current);
     if (
-      set.autoPause && segPts.length > 1 && now - lastFixAt.current < 5000 &&
+      set.autoPause && ivStep?.kind !== 'rest' && segPts.length > 1 && now - lastFixAt.current < 5000 &&
       segPts[segPts.length - 1].t - segPts[0].t >= 15 && recentSpeed(segPts, 10) < 0.7
     ) {
       flush();
@@ -126,7 +183,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       const split = seconds - lastKmAt.current;
       lastKm.current = km;
       lastKmAt.current = seconds;
-      if (set.kmAnnounce) {
+      if (set.kmAnnounce && !inInterval) {
         const bpm = sensors.latest.current && now - sensors.latest.current.at < 5000 ? sensors.latest.current.bpm : 0;
         speak(
           `${km} Kilometer. Zeit ${spokenDuration(seconds)}. Letzter Kilometer ${spokenDuration(split)}.` +
@@ -137,7 +194,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
 
     // Pulszone: 30 s darüber oder 60 s darunter → Hinweis (höchstens alle 90 s)
     const last = sensors.latest.current;
-    if (set.zoneAlert && last && now - last.at < 5000) {
+    if (set.zoneAlert && !inInterval && last && now - last.at < 5000) {
       const zone = zoneIndex(last.bpm, maxHrOf(effectiveProfile(dataRef.current)));
       const dir: 0 | 1 | -1 = zone > set.targetZone ? 1 : zone < set.targetZone ? -1 : 0;
       if (dir !== zoneSince.current.dir) zoneSince.current = { dir, since: now };
@@ -222,13 +279,17 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, useGps, gpsOn, sensors.demo]);
 
-  const start = (type: SportType, plan?: Plan, opts?: { replace?: boolean }) => {
+  const start = (type: SportType, plan?: Plan, opts?: StartOptions) => {
     if (activeRef.current) {
       router.push('/record');
       return;
     }
     const w = createWorkout(data.workouts, type, plan);
     if (sensors.status === 'connected') w.hrDevice = sensors.deviceName;
+    if (opts?.interval) w.interval = opts.interval;
+    if (SPORTS[type].pace && SPORTS[type].gps) w.shoeId = opts?.shoeId ?? data.defaultShoe;
+    ivAnnounced.current = { start: -1, warn: -1 };
+    setInterval_(null);
     hrBuffer.current = [];
     trackBuffer.current = [];
     setElapsed(0);
@@ -276,7 +337,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <RecorderContext.Provider value={{ active, elapsed, distance, speed, gps, gpsAcc, start, pause, resume, finish, discard }}>
+    <RecorderContext.Provider value={{ active, elapsed, distance, speed, gps, gpsAcc, start, pause, resume, finish, discard, interval }}>
       {children}
     </RecorderContext.Provider>
   );

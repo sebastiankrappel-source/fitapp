@@ -10,6 +10,7 @@ import { useRecorder } from '@/lib/recorder';
 import { useSensors } from '@/lib/sensors';
 import { SPORTS } from '@/lib/sports';
 import { RunSettings, useStore, Workout } from '@/lib/store';
+import { IntervalBanner } from './Intervals';
 import { MapTrack } from './MapTrack';
 import { SensorCard } from './SensorCard';
 import { Button, Card, Chip, colors, styles } from './ui';
@@ -54,6 +55,8 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
       </View>
 
       {showSettings && <RunSettingsCard />}
+
+      {rec.interval && w.interval && <IntervalBanner iv={rec.interval} steps={w.interval.steps} />}
 
       <View style={{ alignItems: 'center' }}>
         <Text style={{ fontSize: 13, fontWeight: '700', color: paused ? colors.danger : colors.muted }}>
@@ -121,6 +124,7 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
           unit={unit}
           bpm={bpm}
           paused={paused}
+          interval={rec.interval && !rec.interval.done ? `${rec.interval.label} · noch ${rec.interval.unit === 'm' ? `${Math.ceil(rec.interval.left)} m` : formatDuration(Math.ceil(rec.interval.left))}` : undefined}
           onUnlock={() => setLocked(false)}
         />
       )}
@@ -144,8 +148,8 @@ function Big({ value, label, color }: { value: string; label: string; color?: st
 }
 
 /** Fast schwarzer Bildschirm: GPS läuft weiter, kein versehentliches Tippen. 2 s gedrückt halten zum Entsperren. */
-function LockScreen({ distance, time, avg, unit, bpm, paused, onUnlock }: {
-  distance: string; time: string; avg: string; unit: string; bpm: number | null; paused: boolean; onUnlock: () => void;
+function LockScreen({ distance, time, avg, unit, bpm, paused, interval, onUnlock }: {
+  distance: string; time: string; avg: string; unit: string; bpm: number | null; paused: boolean; interval?: string; onUnlock: () => void;
 }) {
   const [holding, setHolding] = useState(false);
   const dim = '#9CA0A8';
@@ -157,6 +161,7 @@ function LockScreen({ distance, time, avg, unit, bpm, paused, onUnlock }: {
       }}
     >
       {paused && <Text style={{ color: '#B45309', fontWeight: '700' }}>PAUSE</Text>}
+      {interval && <Text style={{ color: '#C2703A', fontWeight: '700', fontSize: 20 }}>{interval}</Text>}
       <View style={{ alignItems: 'center' }}>
         <Text style={{ fontSize: 76, fontWeight: '800', color: dim, fontVariant: ['tabular-nums'] }}>{distance}</Text>
         <Text style={{ color: '#6B7080' }}>km</Text>

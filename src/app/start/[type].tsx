@@ -1,20 +1,28 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { ChosenProgram, IntervalPicker } from '@/components/Intervals';
 import { MapTrack } from '@/components/MapTrack';
 import { RunSettingsCard } from '@/components/RunLive';
 import { SensorCard } from '@/components/SensorCard';
 import { SportIcon } from '@/components/SportIcon';
-import { Button, colors, confirmAction, EmptyState, Screen, styles } from '@/components/ui';
+import { Button, Card, Chip, colors, confirmAction, EmptyState, Screen, styles } from '@/components/ui';
 import { gpsLabel, useGpsPreview } from '@/lib/gpsPreview';
 import { useRecorder } from '@/lib/recorder';
 import { useSensors } from '@/lib/sensors';
 import { SPORTS } from '@/lib/sports';
-import { SportType } from '@/lib/store';
+import { PRESETS } from '@/lib/intervals';
+import { SportType, useStore } from '@/lib/store';
 
 /** Vorbereitung vor dem Start: GPS abwarten, Pulsgurt verbinden, Einstellungen – dann selbst starten. */
 export default function StartScreen() {
-  const { type } = useLocalSearchParams<{ type: SportType }>();
+  const { type, iv, note } = useLocalSearchParams<{ type: SportType; iv?: string; note?: string }>();
+  const { data } = useStore();
+  const preset = PRESETS.find((p) => p.id === iv);
+  const [program, setProgram] = useState<ChosenProgram>(preset ? { name: preset.name, steps: preset.steps } : null);
+  const shoes = data.shoes.filter((x) => !x.retired);
+  const [shoeId, setShoeId] = useState<string | undefined>(data.defaultShoe);
   const sport = SPORTS[type as SportType];
   const rec = useRecorder();
   const sensors = useSensors();
@@ -31,7 +39,7 @@ export default function StartScreen() {
   const label = gpsLabel(gps.state, gps.fix?.acc);
   const toneColor = label.tone === 'ok' ? colors.success : label.tone === 'warn' ? colors.muted : colors.danger;
 
-  const go = () => rec.start(type as SportType, undefined, { replace: true });
+  const go = () => rec.start(type as SportType, undefined, { replace: true, interval: program ?? undefined, shoeId });
   const start = () => {
     if (rec.active) return router.replace('/record');
     if (sport.gps && gps.state !== 'ok' && !sensors.demo) {
@@ -61,8 +69,25 @@ export default function StartScreen() {
           </View>
         )}
 
+        {note ? (
+          <Card>
+            <Text style={styles.h2}>Heute laut Plan</Text>
+            <Text style={styles.text}>{note}</Text>
+          </Card>
+        ) : null}
         <SensorCard compact />
         <Button title={rec.active ? 'Zum laufenden Training' : 'Start'} icon="play" onPress={start} style={{ paddingVertical: 18 }} />
+        {sport.gps && sport.pace && <IntervalPicker value={program} onChange={setProgram} />}
+        {sport.gps && sport.pace && shoes.length > 0 && (
+          <Card>
+            <Text style={styles.h2}>Schuh</Text>
+            <View style={[styles.row, { flexWrap: 'wrap' }]}>
+              {shoes.map((x) => (
+                <Chip key={x.id} label={x.name} active={shoeId === x.id} onPress={() => setShoeId(shoeId === x.id ? undefined : x.id)} />
+              ))}
+            </View>
+          </Card>
+        )}
         {sport.gps && <RunSettingsCard />}
       </Screen>
     </>
