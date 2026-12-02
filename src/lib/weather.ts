@@ -46,3 +46,19 @@ export function weatherLabel(code: number): { text: string; icon: string } {
   if (code <= 86) return { text: 'Schneeschauer', icon: 'snow-outline' };
   return { text: 'Gewitter', icon: 'thunderstorm-outline' };
 }
+
+/** Höhe aus einem Geländemodell (Open-Meteo, kostenlos) für bis zu 100 Punkte der Strecke */
+export async function fetchDem(w: Workout): Promise<{ i: number[]; alt: number[] } | null> {
+  const n = w.track.length;
+  if (n < 20) return null;
+  const count = Math.min(100, n);
+  const idx = Array.from({ length: count }, (_, k) => Math.round((k * (n - 1)) / (count - 1)));
+  const lat = idx.map((i) => w.track[i].lat.toFixed(5)).join(',');
+  const lon = idx.map((i) => w.track[i].lon.toFixed(5)).join(',');
+  const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`);
+  if (!res.ok) return null;
+  const j = await res.json();
+  const alt: number[] = j?.elevation;
+  if (!Array.isArray(alt) || alt.length !== idx.length) return null;
+  return { i: idx, alt: alt.map((a) => Math.round(a * 10) / 10) };
+}

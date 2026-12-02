@@ -264,28 +264,93 @@ export function bestEfforts(track: TrackPoint[]) {
   return out;
 }
 
-/** Höhe geglättet, Anstieg und Abstieg in Metern (kleine GPS-Schwankungen unter 3 m zählen nicht). */
-export function elevation(track: TrackPoint[]) {
-  const pts = track.filter((p) => p.alt !== undefined);
-  if (pts.length < 10) return null;
-  const win = 7;
-  const smooth = pts.map((_, i) => {
-    const part = pts.slice(Math.max(0, i - win), i + win + 1);
-    return part.reduce((s, p) => s + (p.alt as number), 0) / part.length;
+/**
+ * Höhe geglättet, Anstieg und Abstieg in Metern.
+ * Mit `dem` (Höhen aus einem Geländemodell an einzelnen Punkten) wird statt der ungenauen GPS-Höhe diese genutzt.
+ */
+export function elevation(track: TrackPoint[], dem?: { i: number[]; alt: number[] }) {
+  const cumAll = cumulativeDistance(track);
+  let xs: number[];
+  let raw: number[];
+  let win: number;
+  let step: number;
+  if (dem && dem.i.length >= 10) {
+    xs = dem.i.map((i) => cumAll[i] ?? 0);
+    raw = dem.alt;
+    win = 1;
+    step = 2;
+  } else {
+    const idx = track.map((p, i) => (p.alt !== undefined && p.alt !== null ? i : -1)).filter((i) => i >= 0);
+    if (idx.length < 10) return null;
+    xs = idx.map((i) => cumAll[i]);
+    raw = idx.map((i) => track[i].alt as number);
+    win = 7;
+    step = 3;
+  }
+  const smooth = raw.map((_, i) => {
+    const part = raw.slice(Math.max(0, i - win), i + win + 1);
+    return part.reduce((a, b) => a + b, 0) / part.length;
   });
   let up = 0, down = 0, ref = smooth[0];
   for (const a of smooth) {
-    if (a - ref >= 3) { up += a - ref; ref = a; }
-    else if (ref - a >= 3) { down += ref - a; ref = a; }
+    if (a - ref >= step) { up += a - ref; ref = a; }
+    else if (ref - a >= step) { down += ref - a; ref = a; }
   }
-  const cum = cumulativeDistance(pts);
   return {
     up: Math.round(up),
     down: Math.round(down),
     min: Math.round(Math.min(...smooth)),
     max: Math.round(Math.max(...smooth)),
-    series: smooth.map((y, i) => ({ x: cum[i] / 1000, y })),
+    /** x = km, y = Höhe in m */
+    series: smooth.map((y, i) => ({ x: xs[i] / 1000, y })),
+    fromDem: !!(dem && dem.i.length >= 10),
   };
+}
+
+/** Höhe an einer Stelle (km) aus der Höhenkurve ablesen */
+function altAt(series: Point[], km: number) {
+  if (km <= series[0].x) return series[0].y;
+  for (let i = 1; i < series.length; i++) {
+    if (series[i].x >= km) {
+      const a = series[i - 1], b = series[i];
+      const f = (km - a.x) / (b.x - a.x || 1);
+      return a.y + f * (b.y - a.y);
+    }
+  }
+  return series[series.length - 1].y;
+}
+
+/** Energie-Mehraufwand bergauf/bergab (Minetti 2002), 1 = flach */
+export function gradeFactor(g: number) {
+  const i = Math.max(-0.3, Math.min(0.3, g));
+  const c = 155.4 * i ** 5 - 30.4 * i ** 4 - 43.3 * i ** 3 + 46.3 * i ** 2 + 19.5 * i + 3.6;
+  return c / 3.6;
+}
+
+/**
+ * Steigungsbereinigtes Tempo: Wie viele Meter wären auf flacher Strecke "gleich anstrengend" gewesen?
+ * Ergebnis: gesamt und pro Kilometer das Verhältnis flache Meter / echte Meter.
+ */
+export function gradeAdjusted(track: TrackPoint[], series: Point[]) {
+  if (series.length < 2) return null;
+  const cum = cumulativeDistance(track);
+  let flat = 0;
+  const perKm: { real: number; flat: number }[] = [];
+  for (let i = 1; i < track.length; i++) {
+    const d = cum[i] - cum[i - 1];
+    if (d <= 0) continue;
+    const mid = (cum[i] + cum[i - 1]) / 2 / 1000;
+    const g = (altAt(series, mid + 0.025) - altAt(series, mid - 0.025)) / 50;
+    const f = d * gradeFactor(g);
+    flat += f;
+    const k = Math.floor(cum[i - 1] / 1000);
+    perKm[k] = perKm[k] ?? { real: 0, flat: 0 };
+    perKm[k].real += d;
+    perKm[k].flat += f;
+  }
+  const real = cum[cum.length - 1];
+  if (real < 500) return null;
+  return { ratio: flat / real, perKm: Array.from(perKm, (k) => (k && k.real > 0 ? k.flat / k.real : 1)) };
 }
 
 /** Effizienz: Meter pro Herzschlag (Tempo geteilt durch Puls). Steigt der Wert bei gleicher Belastung, wirst du fitter. */

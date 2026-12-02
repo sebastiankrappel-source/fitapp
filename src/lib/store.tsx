@@ -46,6 +46,10 @@ export type Workout = {
   hrRecovery?: number;
   /** Wetter beim Start (Open-Meteo) */
   weather?: Weather;
+  /** Höhe aus dem Geländemodell an ausgewählten Streckenpunkten (genauer als GPS-Höhe) */
+  dem?: { i: number[]; alt: number[] };
+  /** Schrittfrequenz (Schritte pro Minute) aus dem Bewegungssensor */
+  cadence?: { t: number; spm: number }[];
 };
 
 export type Weather = { temp: number; hum: number; wind: number; code: number };

@@ -27,18 +27,23 @@ function project(lat: number, lon: number, z: number) {
  * Karte (OpenStreetMap) mit der gelaufenen Strecke.
  * Ohne Strecke zeigt sie die Umgebung um `here`.
  */
-export function MapTrack({ track, height = 200, color = colors.primary, here, live }: {
+export function MapTrack({ track, height = 200, color = colors.primary, here, live, marker, others }: {
   track: TrackPoint[];
   height?: number;
   color?: string;
   here?: { lat: number; lon: number };
   /** true = aktuelle Position als blauer Punkt statt Ziel-Markierung */
   live?: boolean;
+  /** Markierte Stelle (z. B. aus dem Diagramm angetippt) */
+  marker?: { lat: number; lon: number } | null;
+  /** Weitere Strecken, dünn gezeichnet (Karte mit allen Läufen) */
+  others?: TrackPoint[][];
 }) {
   const [width, setWidth] = useState(0);
   const { data, update } = useStore();
   const layer = LAYERS[data.mapLayer] ?? LAYERS.karte;
-  const pts = track.length ? track : here ? [{ ...here, t: 0, seg: 0 }] : [];
+  const own = track.length ? track : here ? [{ ...here, t: 0, seg: 0 }] : [];
+  const pts = others?.length ? [...own, ...others.flat()] : own;
 
   let content = null;
   if (width > 0 && pts.length) {
@@ -70,7 +75,23 @@ export function MapTrack({ track, height = 200, color = colors.primary, here, li
       }
     }
 
-    const px = pts.map((p) => {
+    const toPx = (p: { lat: number; lon: number }) => {
+      const q = project(p.lat, p.lon, z);
+      return { x: q.x - left, y: q.y - top };
+    };
+    const lines = (tr: TrackPoint[]) => {
+      const out: string[] = [];
+      tr.forEach((p, i) => {
+        const q = toPx(p);
+        const s = `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+        if (i === 0 || p.seg !== tr[i - 1].seg) out.push(s);
+        else out[out.length - 1] += ` ${s}`;
+      });
+      return out;
+    };
+    const otherLines = (others ?? []).flatMap((tr) => lines(tr.filter((_, i) => i % 3 === 0)));
+    const mk = marker ? toPx(marker) : null;
+    const px = own.map((p) => {
       const q = project(p.lat, p.lon, z);
       return { x: q.x - left, y: q.y - top, seg: p.seg };
     });
@@ -89,12 +110,15 @@ export function MapTrack({ track, height = 200, color = colors.primary, here, li
           <Image key={t.key} source={{ uri: t.url }} style={{ position: 'absolute', left: t.x, top: t.y, width: TILE, height: TILE }} />
         ))}
         <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
+          {otherLines.map((s, i) => (
+            <Polyline key={`o${i}`} points={s} fill="none" stroke={color} strokeOpacity={0.35} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+          ))}
           {track.length > 1 &&
             segments.map((s, i) => (
               <Polyline key={i} points={s} fill="none" stroke={color} strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />
             ))}
           {track.length > 1 && <Circle cx={first.x} cy={first.y} r={6} fill="#15803D" stroke="#fff" strokeWidth={2} />}
-          {live || track.length < 2 ? (
+          {!last ? null : live || track.length < 2 ? (
             <>
               <Circle cx={last.x} cy={last.y} r={13} fill="#4F8CFF" opacity={0.3} />
               <Circle cx={last.x} cy={last.y} r={7} fill="#4F8CFF" stroke="#fff" strokeWidth={3} />
@@ -102,6 +126,7 @@ export function MapTrack({ track, height = 200, color = colors.primary, here, li
           ) : (
             <Circle cx={last.x} cy={last.y} r={6} fill="#DC2626" stroke="#fff" strokeWidth={2} />
           )}
+          {mk && <Circle cx={mk.x} cy={mk.y} r={8} fill="#111827" stroke="#fff" strokeWidth={3} />}
         </Svg>
       </>
     );

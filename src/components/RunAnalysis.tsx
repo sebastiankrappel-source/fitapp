@@ -2,11 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { bestEfforts, elevation } from '@/lib/analysis';
-import { fmt, formatDuration, formatPace } from '@/lib/format';
+import { bestEfforts, cumulativeDistance, downsample, elevation, gradeAdjusted, Point, speedSeries, ZONES } from '@/lib/analysis';
+import { fmt, formatDuration, formatKm, formatPace } from '@/lib/format';
+import { SPORTS } from '@/lib/sports';
 import { useSensors } from '@/lib/sensors';
 import { useStore, Workout } from '@/lib/store';
-import { fetchWeather, weatherLabel } from '@/lib/weather';
+import { fetchDem, fetchWeather, weatherLabel } from '@/lib/weather';
+import { MapTrack } from './MapTrack';
 import { LineChart } from './charts';
 import { Button, Card, colors, SectionTitle, styles } from './ui';
 
@@ -52,25 +54,143 @@ export function BestEffortsCard({ w, all }: { w: Workout; all: Workout[] }) {
   );
 }
 
-/** Höhenprofil mit Anstieg und Abstieg. */
-export function ElevationCard({ w, color }: { w: Workout; color: string }) {
-  const el = useMemo(() => elevation(w.track), [w.track]);
+/** Höhe: Anstieg, Abstieg und steigungsbereinigtes Tempo. */
+export function ElevationCard({ w }: { w: Workout }) {
+  const el = useMemo(() => elevation(w.track, w.dem), [w.track, w.dem]);
+  const gap = useMemo(() => (el && SPORTS[w.type].pace ? gradeAdjusted(w.track, el.series) : null), [el, w.track, w.type]);
   if (!el) return null;
-  const step = Math.max(1, Math.floor(el.series.length / 200));
-  const pts = el.series.filter((_, i) => i % step === 0);
+  const secs = w.track.length ? w.track[w.track.length - 1].t - w.track[0].t : 0;
+  const dist = cumulativeDistance(w.track).slice(-1)[0] ?? 0;
+  const gapPace = gap && dist > 0 ? (secs / (dist * gap.ratio)) * 1000 : null;
   return (
     <>
-      <SectionTitle>Höhenprofil</SectionTitle>
+      <SectionTitle>Höhe</SectionTitle>
       <Card>
         <View style={[styles.row, { justifyContent: 'space-around' }]}>
           <Mini icon="trending-up" value={`${el.up} m`} label="Anstieg" />
           <Mini icon="trending-down" value={`${el.down} m`} label="Abstieg" />
           <Mini icon="analytics-outline" value={`${el.min}–${el.max} m`} label="Höhe" />
         </View>
-        {el.max - el.min >= 2 && (
-          <LineChart points={pts} color={color} height={130} formatX={(v) => `${fmt(v)} km`} formatY={(v) => `${Math.round(v)}`} />
+        {gapPace !== null && (
+          <View style={{ gap: 2 }}>
+            <Text style={styles.text}>
+              Steigungsbereinigtes Tempo: <Text style={{ fontWeight: '700' }}>{formatPace(gapPace)} /km</Text>
+            </Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>
+              So schnell wärst du bei gleicher Anstrengung auf flacher Strecke gelaufen. Damit lassen sich Hügelläufe mit flachen vergleichen.
+            </Text>
+          </View>
         )}
-        <Text style={[styles.muted, { fontSize: 12 }]}>Aus dem GPS des Handys, geglättet. Kann um einige Meter abweichen.</Text>
+        <Text style={[styles.muted, { fontSize: 12 }]}>
+          {el.fromDem ? 'Höhe aus einem Geländemodell (Open-Meteo).' : 'Höhe aus dem GPS des Handys, geglättet. Kann um einige Meter abweichen.'}
+        </Text>
+      </Card>
+    </>
+  );
+}
+
+/** Tempo, Puls und Höhe übereinander. Antippen oder Ziehen zeigt die Stelle auf der Karte. */
+export function RunTimeline({ w, color, maxHr }: { w: Workout; color: string; maxHr: number }) {
+  const pace = SPORTS[w.type].pace;
+  const [cursor, setCursor] = useState<number | null>(null);
+  const cum = useMemo(() => cumulativeDistance(w.track), [w.track]);
+  const speed = useMemo(() => downsample(speedSeries(w.track)), [w.track]);
+  const el = useMemo(() => elevation(w.track, w.dem), [w.track, w.dem]);
+  const hrPts = useMemo(() => downsample(w.hr.map((s) => ({ x: s.t, y: s.bpm }))), [w.hr]);
+  const cadPts = useMemo(() => downsample((w.cadence ?? []).map((c) => ({ x: c.t, y: c.spm }))), [w.cadence]);
+  // Höhe über die Zeit statt über km, damit alle Diagramme dieselbe x-Achse haben
+  const elPts = useMemo<Point[]>(() => {
+    if (!el) return [];
+    const out: Point[] = [];
+    let j = 0;
+    for (const p of el.series) {
+      while (j < cum.length - 1 && cum[j] / 1000 < p.x) j++;
+      out.push({ x: w.track[j].t, y: p.y });
+    }
+    return downsample(out);
+  }, [el, cum, w.track]);
+
+  if (w.track.length < 2) return null;
+  const idxAt = (t: number) => {
+    let lo = 0, hi = w.track.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (w.track[mid].t < t) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const i = cursor === null ? null : idxAt(cursor);
+  const p = i === null ? null : w.track[i];
+  const near = (pts: Point[]) =>
+    cursor === null || !pts.length ? null : pts.reduce((b, q) => (Math.abs(q.x - cursor) < Math.abs(b.x - cursor) ? q : b), pts[0]).y;
+  const sp = near(speed);
+  const bpm = near(hrPts);
+  const alt = near(elPts);
+  const cad = near(cadPts);
+  const fmtT = (t: number) => formatDuration(Math.round(t));
+  const paceOk = speed.filter((q) => q.y > 0.5);
+
+  return (
+    <>
+      <SectionTitle>Verlauf</SectionTitle>
+      <Card>
+        <MapTrack track={w.track} color={color} height={230} marker={p} />
+        <Text style={[styles.text, { fontWeight: '600', fontVariant: ['tabular-nums'] }]}>
+          {p
+            ? [
+                `${formatKm(cum[i as number])} km`,
+                fmtT(p.t),
+                sp ? (pace ? `${formatPace(1000 / sp)} /km` : `${fmt(sp * 3.6)} km/h`) : null,
+                bpm ? `${Math.round(bpm)} bpm` : null,
+                alt !== null ? `${Math.round(alt)} m` : null,
+                cad ? `${Math.round(cad)} Schritte/min` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : 'Tippe oder ziehe in einem Diagramm, um die Stelle auf der Karte zu sehen.'}
+        </Text>
+        {(pace ? paceOk : speed).length > 1 && (
+          <>
+            <Text style={styles.tileLabel}>{pace ? 'Tempo (min/km, oben = schneller)' : 'Geschwindigkeit (km/h)'}</Text>
+            <LineChart
+              points={pace ? paceOk.map((q) => ({ x: q.x, y: 1000 / q.y })) : speed.map((q) => ({ x: q.x, y: q.y * 3.6 }))}
+              invert={pace}
+              color={color}
+              height={120}
+              formatX={fmtT}
+              formatY={(v) => (pace ? formatPace(v) : fmt(v))}
+              cursorX={cursor}
+              onScrub={setCursor}
+            />
+          </>
+        )}
+        {hrPts.length > 1 && (
+          <>
+            <Text style={styles.tileLabel}>Puls (bpm)</Text>
+            <LineChart
+              points={hrPts}
+              color={colors.danger}
+              height={120}
+              formatX={fmtT}
+              cursorX={cursor}
+              onScrub={setCursor}
+              bands={ZONES.map((z, k) => ({ from: z.from * maxHr, to: (ZONES[k + 1]?.from ?? 1.1) * maxHr, color: z.color }))}
+            />
+          </>
+        )}
+        {elPts.length > 1 && el && el.max - el.min >= 2 && (
+          <>
+            <Text style={styles.tileLabel}>Höhe (m)</Text>
+            <LineChart points={elPts} color="#6B7280" height={100} formatX={fmtT} cursorX={cursor} onScrub={setCursor} />
+          </>
+        )}
+        {cadPts.length > 1 && (
+          <>
+            <Text style={styles.tileLabel}>Schrittfrequenz (Schritte/min)</Text>
+            <LineChart points={cadPts} color="#7C3AED" height={100} formatX={fmtT} cursorX={cursor} onScrub={setCursor} />
+          </>
+        )}
       </Card>
     </>
   );
@@ -91,13 +211,12 @@ export function WeatherRow({ w }: { w: Workout }) {
   const { update } = useStore();
   const tried = useRef(false);
   useEffect(() => {
-    if (w.weather || tried.current || !w.track.length) return;
+    if ((w.weather && w.dem) || tried.current || !w.track.length) return;
     tried.current = true;
-    fetchWeather(w)
-      .then((weather) => {
-        if (weather) update((d) => ({ ...d, workouts: d.workouts.map((x) => (x.id === w.id ? { ...x, weather } : x)) }));
-      })
-      .catch(() => {});
+    const save = (patch: Partial<Workout>) =>
+      update((d) => ({ ...d, workouts: d.workouts.map((x) => (x.id === w.id ? { ...x, ...patch } : x)) }));
+    if (!w.weather) fetchWeather(w).then((weather) => weather && save({ weather })).catch(() => {});
+    if (!w.dem) fetchDem(w).then((dem) => dem && save({ dem })).catch(() => {});
   }, [w, update]);
   if (!w.weather) return null;
   const { temp, hum, wind, code } = w.weather;

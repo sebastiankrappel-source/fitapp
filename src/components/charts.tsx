@@ -18,6 +18,9 @@ export function LineChart({
   invert = false,
   guides = [],
   bands = [],
+  extra = [],
+  cursorX,
+  onScrub,
 }: {
   points: Point[];
   color?: string;
@@ -29,6 +32,12 @@ export function LineChart({
   guides?: Guide[];
   /** Farbige Hintergrund-Bereiche, z. B. Pulszonen */
   bands?: { from: number; to: number; color: string }[];
+  /** Weitere Linien im selben Diagramm (gleiche Achsen) */
+  extra?: { points: Point[]; color: string; dashed?: boolean }[];
+  /** Senkrechte Markierung an dieser x-Stelle */
+  cursorX?: number | null;
+  /** Antippen/Ziehen meldet die x-Stelle */
+  onScrub?: (x: number) => void;
 }) {
   const [width, setWidth] = useState(0);
   const left = 38;
@@ -39,7 +48,7 @@ export function LineChart({
 
   let minY = Infinity;
   let maxY = -Infinity;
-  points.forEach((p) => {
+  [...points, ...extra.flatMap((e) => e.points)].forEach((p) => {
     minY = Math.min(minY, p.y);
     maxY = Math.max(maxY, p.y);
   });
@@ -58,13 +67,32 @@ export function LineChart({
   };
   const clampY = (y: number) => Math.min(top + h, Math.max(top, y));
 
+  const scrub = (px: number) => {
+    if (!onScrub) return;
+    const f = Math.min(1, Math.max(0, (px - left) / w));
+    onScrub(minX + f * (maxX - minX));
+  };
+  const responder = onScrub
+    ? {
+        onStartShouldSetResponder: () => true,
+        onMoveShouldSetResponder: () => true,
+        onResponderGrant: (e: { nativeEvent: { locationX: number } }) => scrub(e.nativeEvent.locationX),
+        onResponderMove: (e: { nativeEvent: { locationX: number } }) => scrub(e.nativeEvent.locationX),
+        onResponderTerminationRequest: () => false,
+      }
+    : {};
+  const cursorPoint =
+    cursorX !== undefined && cursorX !== null && cursorX >= minX && cursorX <= maxX
+      ? points.reduce((b, p) => (Math.abs(p.x - cursorX) < Math.abs(b.x - cursorX) ? p : b), points[0])
+      : null;
+
   const yTicks = [minY + pad, (minY + maxY) / 2, maxY - pad];
   const xTicks = [minX, (minX + maxX) / 2, maxX];
 
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }} {...responder}>
       {width > 0 && (
-        <Svg width={width} height={height}>
+        <Svg width={width} height={height} pointerEvents="none">
           {bands.map((b, i) => {
             const y1 = clampY(sy(b.to));
             const y2 = clampY(sy(b.from));
@@ -102,6 +130,25 @@ export function LineChart({
             strokeWidth={2}
             strokeLinejoin="round"
           />
+          {extra.map((e, i) =>
+            e.points.length > 1 ? (
+              <Polyline
+                key={`x${i}`}
+                points={e.points.map((p) => `${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ')}
+                fill="none"
+                stroke={e.color}
+                strokeWidth={2}
+                strokeDasharray={e.dashed ? '5 4' : undefined}
+                strokeLinejoin="round"
+              />
+            ) : null,
+          )}
+          {cursorPoint && (
+            <>
+              <Line x1={sx(cursorPoint.x)} x2={sx(cursorPoint.x)} y1={top} y2={top + h} stroke={colors.text} strokeWidth={1} opacity={0.5} />
+              <Circle cx={sx(cursorPoint.x)} cy={sy(cursorPoint.y)} r={4} fill={color} stroke="#fff" strokeWidth={2} />
+            </>
+          )}
         </Svg>
       )}
     </View>

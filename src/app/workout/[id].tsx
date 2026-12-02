@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
-import { MapTrack } from '@/components/MapTrack';
-import { BestEffortsCard, ElevationCard, HrRecoveryCard, WeatherRow } from '@/components/RunAnalysis';
+import { BestEffortsCard, ElevationCard, HrRecoveryCard, RunTimeline, WeatherRow } from '@/components/RunAnalysis';
 import { SportIcon } from '@/components/SportIcon';
 import { StrengthEditor } from '@/components/StrengthEditor';
 import {
@@ -27,6 +26,8 @@ import {
   downsample,
   effectiveProfile,
   efficiency,
+  elevation,
+  gradeAdjusted,
   hrStats,
   kmSplits,
   loadLabel,
@@ -71,6 +72,9 @@ export default function WorkoutAnalysisScreen() {
   const avgSpeed = seconds > 0 ? distance / seconds : 0;
   const splits = kmSplits(w.track, w.hr);
   const speed = downsample(speedSeries(w.track));
+  const hasTrack = sport.gps && w.track.length > 1;
+  const el = hasTrack ? elevation(w.track, w.dem) : null;
+  const gap = el && sport.pace ? gradeAdjusted(w.track, el.series) : null;
   const drift = decoupling(w.track, w.hr);
   const volume = workoutVolume(w);
   const eff = sport.pace ? efficiency(w.track, w.hr) : null;
@@ -133,7 +137,7 @@ export default function WorkoutAnalysisScreen() {
           <>
             <SectionTitle>Herzfrequenz</SectionTitle>
             <Card>
-              <LineChart
+              {!hasTrack && <LineChart
                 points={downsample(w.hr.map((s) => ({ x: s.t, y: s.bpm })))}
                 color={colors.danger}
                 formatX={minutes}
@@ -142,7 +146,7 @@ export default function WorkoutAnalysisScreen() {
                   to: (ZONES[i + 1]?.from ?? 1.1) * maxHr,
                   color: z.color,
                 }))}
-              />
+              />}
               <Text style={styles.h2}>Zeit in Pulszonen</Text>
               {ZONES.map((z, i) => (
                 <View key={z.name} style={{ gap: 4 }}>
@@ -171,8 +175,10 @@ export default function WorkoutAnalysisScreen() {
           </Text>
         )}
 
+        {hasTrack && <RunTimeline w={w} color={sport.color} maxHr={maxHr} />}
+
         {/* Tempo / Geschwindigkeit */}
-        {speed.length > 1 && (
+        {!hasTrack && speed.length > 1 && (
           <>
             <SectionTitle>{SPORTS[w.type].pace ? 'Tempo' : 'Geschwindigkeit'}</SectionTitle>
             <Card>
@@ -225,6 +231,11 @@ export default function WorkoutAnalysisScreen() {
                         <Text style={[styles.text, isFast && { fontWeight: '700', color: sport.color }]}>
                           {SPORTS[w.type].pace ? formatPace(pace) : fmt((s.distance / s.seconds) * 3.6)}
                           {isFast ? '  ⚡ schnellster km' : ''}
+                          {gap && Math.abs((gap.perKm[s.km - 1] ?? 1) - 1) >= 0.03 ? (
+                            <Text style={[styles.muted, { fontSize: 12, fontWeight: '400' }]}>
+                              {'  '}≙ {formatPace(pace / (gap.perKm[s.km - 1] ?? 1))} flach
+                            </Text>
+                          ) : null}
                         </Text>
                         <ProgressBar value={fastest * 1000} max={pace} color={sport.color} />
                       </View>
@@ -242,18 +253,7 @@ export default function WorkoutAnalysisScreen() {
 
         {sport.pace && <BestEffortsCard w={w} all={data.workouts} />}
 
-        {sport.gps && <ElevationCard w={w} color={sport.color} />}
-
-        {/* Strecke */}
-        {w.track.length > 1 && (
-          <>
-            <SectionTitle>Strecke</SectionTitle>
-            <Card>
-              <MapTrack track={w.track} color={sport.color} height={240} />
-              <Text style={[styles.muted, { fontSize: 12 }]}>Grün = Start, Rot = Ziel</Text>
-            </Card>
-          </>
-        )}
+        {sport.gps && <ElevationCard w={w} />}
 
         {/* Krafttraining */}
         {sport.sets && (
