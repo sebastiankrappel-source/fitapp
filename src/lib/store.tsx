@@ -42,7 +42,13 @@ export type Workout = {
   track: TrackPoint[];
   /** Name des Pulsgurts, falls verbunden */
   hrDevice?: string;
+  /** Pulsabfall in der ersten Minute nach dem Training (Schläge) */
+  hrRecovery?: number;
+  /** Wetter beim Start (Open-Meteo) */
+  weather?: Weather;
 };
+
+export type Weather = { temp: number; hum: number; wind: number; code: number };
 
 export type PlanExercise = {
   id: string;

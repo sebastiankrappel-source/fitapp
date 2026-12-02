@@ -4,6 +4,7 @@ import { Platform, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
 import { MapTrack } from '@/components/MapTrack';
+import { BestEffortsCard, ElevationCard, HrRecoveryCard, WeatherRow } from '@/components/RunAnalysis';
 import { SportIcon } from '@/components/SportIcon';
 import { StrengthEditor } from '@/components/StrengthEditor';
 import {
@@ -25,6 +26,7 @@ import {
   decoupling,
   downsample,
   effectiveProfile,
+  efficiency,
   hrStats,
   kmSplits,
   loadLabel,
@@ -71,7 +73,8 @@ export default function WorkoutAnalysisScreen() {
   const speed = downsample(speedSeries(w.track));
   const drift = decoupling(w.track, w.hr);
   const volume = workoutVolume(w);
-  const tips = buildInsights(w, { zones, zoneTotal, load, drift, data: data.workouts });
+  const eff = sport.pace ? efficiency(w.track, w.hr) : null;
+  const tips = buildInsights(w, { zones, zoneTotal, load, drift, eff, data: data.workouts });
 
   const change = (fn: (x: Workout) => Workout) =>
     update((d) => ({ ...d, workouts: d.workouts.map((x) => (x.id === id ? fn(x) : x)) }));
@@ -96,6 +99,7 @@ export default function WorkoutAnalysisScreen() {
             style={{ flex: 1, fontSize: 20, fontWeight: '700', backgroundColor: colors.card }}
           />
         </View>
+        {sport.gps && <WeatherRow w={w} />}
 
         {/* Überblick */}
         <View style={styles.tileGrid}>
@@ -121,6 +125,8 @@ export default function WorkoutAnalysisScreen() {
             ))}
           </Card>
         )}
+
+        <HrRecoveryCard w={w} />
 
         {/* Puls */}
         {w.hr.length > 1 && (
@@ -206,16 +212,19 @@ export default function WorkoutAnalysisScreen() {
               </View>
               {(() => {
                 const fastest = Math.min(...splits.map((s) => s.seconds / s.distance));
+                const fastestKm = splits.length > 1 ? splits.filter((s) => s.distance >= 1000).reduce<(typeof splits)[number] | null>((b, s) => (!b || s.seconds / s.distance < b.seconds / b.distance ? s : b), null) : null;
                 return splits.map((s) => {
                   const pace = (s.seconds / s.distance) * 1000;
+                  const isFast = fastestKm === s;
                   return (
                     <View key={s.km} style={styles.row}>
                       <Text style={[styles.text, { width: 40, fontWeight: '600' }]}>
                         {s.distance < 1000 ? fmt(s.distance / 1000) : s.km}
                       </Text>
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={styles.text}>
+                        <Text style={[styles.text, isFast && { fontWeight: '700', color: sport.color }]}>
                           {SPORTS[w.type].pace ? formatPace(pace) : fmt((s.distance / s.seconds) * 3.6)}
+                          {isFast ? '  ⚡ schnellster km' : ''}
                         </Text>
                         <ProgressBar value={fastest * 1000} max={pace} color={sport.color} />
                       </View>
@@ -230,6 +239,10 @@ export default function WorkoutAnalysisScreen() {
             </Card>
           </>
         )}
+
+        {sport.pace && <BestEffortsCard w={w} all={data.workouts} />}
+
+        {sport.gps && <ElevationCard w={w} color={sport.color} />}
 
         {/* Strecke */}
         {w.track.length > 1 && (
@@ -305,7 +318,7 @@ export default function WorkoutAnalysisScreen() {
 /** Kurze, verständliche Hinweise zum Training. */
 function buildInsights(
   w: Workout,
-  info: { zones: number[]; zoneTotal: number; load: number | null; drift: number | null; data: Workout[] },
+  info: { zones: number[]; zoneTotal: number; load: number | null; drift: number | null; eff: number | null; data: Workout[] },
 ) {
   const tips: string[] = [];
   const { zones, zoneTotal, load, drift } = info;
@@ -331,6 +344,26 @@ function buildInsights(
         : `Dein Puls stieg in der zweiten Hälfte im Verhältnis zum Tempo um ${fmt(drift)} % – ein Zeichen, dass die Ausdauer auf dieser Dauer noch ausbaufähig ist (oder es war heiß/du warst müde).`,
     );
   }
+
+  if (info.eff !== null) {
+    const prev = info.data
+      .filter((x) => x.finishedAt && x.type === w.type && x.id !== w.id && x.startedAt < w.startedAt)
+      .slice(-30)
+      .map((x) => efficiency(x.track, x.hr))
+      .filter((e): e is number => e !== null);
+    const e = info.eff;
+    if (prev.length >= 3) {
+      const avg = prev.reduce((a, b) => a + b, 0) / prev.length;
+      const diff = ((e - avg) / avg) * 100;
+      tips.push(
+        Math.abs(diff) < 3
+          ? `Effizienz ${e.toFixed(2).replace('.', ',')} m pro Herzschlag – ungefähr wie sonst.`
+          : `Effizienz ${e.toFixed(2).replace('.', ',')} m pro Herzschlag – ${fmt(Math.abs(diff))} % ${diff > 0 ? 'besser' : 'schlechter'} als dein Schnitt. ${diff > 0 ? 'Du läufst bei gleichem Puls schneller.' : 'Müdigkeit, Hitze oder Gelände können das erklären.'}`,
+      );
+    } else tips.push(`Effizienz ${e.toFixed(2).replace('.', ',')} m pro Herzschlag. Nach ein paar Läufen siehst du hier, ob du bei gleichem Puls schneller wirst.`);
+  }
+  if (w.weather && w.weather.temp >= 25 && drift !== null && drift >= 5)
+    tips.push(`Bei ${w.weather.temp} °C steigt der Puls von allein stärker an – die Entkopplung ist heute also nicht so schlimm, wie sie aussieht.`);
 
   // Vergleich mit früheren Einheiten derselben Sportart
   if (SPORTS[w.type].gps) {

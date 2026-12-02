@@ -227,3 +227,73 @@ export function downsample(points: Point[], max = 200): Point[] {
   }
   return out;
 }
+
+// ---------- Bestzeiten, Höhe, Effizienz ----------
+
+export const EFFORT_DISTANCES = [
+  { m: 400, label: '400 m' },
+  { m: 1000, label: '1 km' },
+  { m: 5000, label: '5 km' },
+  { m: 10000, label: '10 km' },
+  { m: 21097.5, label: 'Halbmarathon' },
+  { m: 42195, label: 'Marathon' },
+];
+
+/** Schnellste Zeit (s) für jede Distanz innerhalb eines Trainings (gleitendes Fenster). */
+export function bestEfforts(track: TrackPoint[]) {
+  const cum = cumulativeDistance(track);
+  const total = cum.length ? cum[cum.length - 1] : 0;
+  const out: { m: number; label: string; seconds: number }[] = [];
+  for (const d of EFFORT_DISTANCES) {
+    if (total < d.m) break;
+    let best = Infinity;
+    let j = 0;
+    for (let i = 1; i < track.length; i++) {
+      // j = letzter Punkt, ab dem bis i noch mindestens d.m liegen
+      while (j + 1 < i && cum[i] - cum[j + 1] >= d.m) j++;
+      if (cum[i] - cum[j] >= d.m) {
+        // auf exakt d.m interpolieren
+        const over = cum[i] - cum[j] - d.m;
+        const segD = cum[j + 1] - cum[j] || 1;
+        const tStart = track[j].t + (track[j + 1].t - track[j].t) * Math.min(1, over / segD);
+        best = Math.min(best, track[i].t - tStart);
+      }
+    }
+    if (best < Infinity && best > 0) out.push({ ...d, seconds: best });
+  }
+  return out;
+}
+
+/** Höhe geglättet, Anstieg und Abstieg in Metern (kleine GPS-Schwankungen unter 3 m zählen nicht). */
+export function elevation(track: TrackPoint[]) {
+  const pts = track.filter((p) => p.alt !== undefined);
+  if (pts.length < 10) return null;
+  const win = 7;
+  const smooth = pts.map((_, i) => {
+    const part = pts.slice(Math.max(0, i - win), i + win + 1);
+    return part.reduce((s, p) => s + (p.alt as number), 0) / part.length;
+  });
+  let up = 0, down = 0, ref = smooth[0];
+  for (const a of smooth) {
+    if (a - ref >= 3) { up += a - ref; ref = a; }
+    else if (ref - a >= 3) { down += ref - a; ref = a; }
+  }
+  const cum = cumulativeDistance(pts);
+  return {
+    up: Math.round(up),
+    down: Math.round(down),
+    min: Math.round(Math.min(...smooth)),
+    max: Math.round(Math.max(...smooth)),
+    series: smooth.map((y, i) => ({ x: cum[i] / 1000, y })),
+  };
+}
+
+/** Effizienz: Meter pro Herzschlag (Tempo geteilt durch Puls). Steigt der Wert bei gleicher Belastung, wirst du fitter. */
+export function efficiency(track: TrackPoint[], hr: HrSample[]) {
+  const s = hrStats(hr);
+  if (!s || track.length < 10) return null;
+  const secs = track[track.length - 1].t - track[0].t;
+  if (secs < 10 * 60) return null;
+  const metersPerMin = (trackDistance(track) / secs) * 60;
+  return metersPerMin / s.avg;
+}

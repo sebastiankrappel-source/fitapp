@@ -46,7 +46,7 @@ export function watchDemoLocation(onFix: (f: Fix) => void, speed: number) {
     angle += (speed * (0.85 + Math.random() * 0.3)) / radius;
     const dLat = ((radius * Math.cos(angle)) / 6371000) * (180 / Math.PI);
     const dLon = ((radius * Math.sin(angle) * 1.4) / (6371000 * Math.cos((center.lat * Math.PI) / 180))) * (180 / Math.PI);
-    onFix({ lat: center.lat + dLat, lon: center.lon + dLon, acc: 5 });
+    onFix({ lat: center.lat + dLat, lon: center.lon + dLon, alt: 40 + 12 * Math.sin(angle * 2), acc: 5 });
   }, 1000);
   return () => clearInterval(id);
 }
