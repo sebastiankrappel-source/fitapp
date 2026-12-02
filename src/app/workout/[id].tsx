@@ -4,7 +4,7 @@ import { Platform, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
 import { IntervalResults } from '@/components/Intervals';
-import { BestEffortsCard, ElevationCard, HrRecoveryCard, RouteCompareCard, RunTimeline, WeatherRow } from '@/components/RunAnalysis';
+import { BestEffortsCard, ElevationCard, HrRecoveryCard, RouteCompareCard, RunTimeline, ShoePicker, WeatherRow } from '@/components/RunAnalysis';
 import { SportIcon } from '@/components/SportIcon';
 import { StrengthEditor } from '@/components/StrengthEditor';
 import {
@@ -108,6 +108,7 @@ export default function WorkoutAnalysisScreen() {
           />
         </View>
         {sport.gps && <WeatherRow w={w} />}
+        {sport.gps && sport.pace && <ShoePicker w={w} />}
 
         {/* Überblick */}
         <View style={styles.tileGrid}>

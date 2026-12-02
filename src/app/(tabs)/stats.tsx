@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { FormCard, RecordsCard, Vo2Card } from '@/components/Progress';
+import { FormCard, MotivationCard, RecordsCard, Vo2Card } from '@/components/Progress';
 import {
   BarChart,
   Button,
@@ -21,12 +21,12 @@ import { activeSeconds, effectiveProfile, trackDistance, trainingLoad } from '@/
 import { dateKey, fmt, formatDay, formatShort, weekStart } from '@/lib/format';
 import { SPORTS } from '@/lib/sports';
 import { useStore } from '@/lib/store';
-import { countedSets, finishedWorkouts } from '@/lib/workouts';
+import { countedSets, useFinishedWorkouts } from '@/lib/workouts';
 
 export default function StatsScreen() {
   const { data, update } = useStore();
-  const workouts = finishedWorkouts(data.workouts); // neueste zuerst
-  const profile = effectiveProfile(data);
+  const workouts = useFinishedWorkouts(data.workouts); // neueste zuerst
+  const profile = useMemo(() => effectiveProfile(data), [data.profile, data.bodyWeights]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- Wochenübersicht (letzte 8 Wochen) ---
   const thisWeek = weekStart(new Date());
@@ -92,9 +92,11 @@ export default function StatsScreen() {
         <StatTile label="Lauf-km gesamt" value={fmt(totalRunKm)} />
       </View>
 
+      <MotivationCard data={data} workouts={workouts} />
       <FormCard workouts={workouts} profile={profile} />
       <Vo2Card workouts={workouts} profile={profile} />
       <RecordsCard workouts={workouts} />
+      <Button title="Karte mit allen Strecken" icon="map-outline" variant="secondary" onPress={() => router.push('/heatmap')} />
 
       <SectionTitle>Letzte 8 Wochen</SectionTitle>
       <Card>

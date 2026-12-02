@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import { LIBRARY } from './exerciseLibrary';
 import { SPORTS } from './sports';
 import { newId, Plan, SportType, Workout, WorkoutSet } from './store';
@@ -29,6 +31,19 @@ export function workoutVolume(w: Workout) {
     (sum, e) => sum + countedSets(e.sets).reduce((s, set) => s + set.weight * set.reps, 0),
     0,
   );
+}
+
+/**
+ * Wie finishedWorkouts, aber bleibt dasselbe Objekt, solange sich an den abgeschlossenen Trainings nichts Wesentliches
+ * ändert. So rechnen die Statistiken nicht während einer laufenden Aufzeichnung alle 5 Sekunden alles neu.
+ */
+export function useFinishedWorkouts(workouts: Workout[]) {
+  const key = workouts
+    .filter((w) => w.finishedAt)
+    .map((w) => `${w.id}:${w.finishedAt}:${w.dem ? 1 : 0}:${w.shoeId ?? ''}:${w.type}:${w.hr.length}:${w.track.length}`)
+    .join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => finishedWorkouts(workouts), [key]);
 }
 
 export function finishedWorkouts(workouts: Workout[]) {

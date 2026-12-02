@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { bestEfforts, cumulativeDistance, downsample, elevation, gradeAdjusted, Point, speedSeries, ZONES } from '@/lib/analysis';
 import { routeHistory } from '@/lib/fitness';
+import { shoeKm } from '@/lib/shoes';
 import { dateKey, fmt, formatDuration, formatKm, formatPace, formatShort } from '@/lib/format';
 import { SPORTS } from '@/lib/sports';
 import { useSensors } from '@/lib/sensors';
@@ -342,5 +343,32 @@ export function RouteCompareCard({ w, all, profile }: { w: Workout; all: Workout
         </Text>
       </Card>
     </>
+  );
+}
+
+/** Welcher Schuh? Auswahl in der Auswertung */
+export function ShoePicker({ w }: { w: Workout }) {
+  const { data, update } = useStore();
+  const shoes = data.shoes.filter((s) => !s.retired || s.id === w.shoeId);
+  if (!shoes.length) return null;
+  const set = (shoeId?: string) => update((d) => ({ ...d, workouts: d.workouts.map((x) => (x.id === w.id ? { ...x, shoeId } : x)) }));
+  return (
+    <View style={[styles.row, { flexWrap: 'wrap', gap: 6 }]}>
+      <Ionicons name="footsteps-outline" size={18} color={colors.muted} />
+      {shoes.map((s) => {
+        const on = w.shoeId === s.id;
+        return (
+          <Pressable
+            key={s.id}
+            onPress={() => set(on ? undefined : s.id)}
+            style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : 'transparent' }}
+          >
+            <Text style={{ fontSize: 13, color: on ? '#fff' : colors.text }}>
+              {s.name} · {fmt(shoeKm(s, data.workouts))} km
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

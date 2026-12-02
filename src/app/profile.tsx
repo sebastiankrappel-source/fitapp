@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { ReactNode, useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -77,6 +78,13 @@ export default function ProfileScreen() {
           <NumberField value={g.minutes} integer onChange={(minutes) => setGoal({ minutes })} />
         </Field>
         <Text style={[styles.muted, { fontSize: 12 }]}>0 = kein Ziel. Den Fortschritt siehst du auf „Heute“, die Woche beginnt am Montag.</Text>
+      </Card>
+
+      <SectionTitle>Mehr</SectionTitle>
+      <Card style={{ gap: 4 }}>
+        <Button title="Laufschuhe" icon="footsteps-outline" variant="secondary" onPress={() => router.push('/shoes')} />
+        <Button title="Schritte aus Apple Health" icon="walk-outline" variant="secondary" onPress={() => router.push('/steps')} />
+        <Button title="Erholung messen" icon="heart-outline" variant="secondary" onPress={() => router.push('/recovery')} />
       </Card>
 
       <SectionTitle>Daten sichern</SectionTitle>
