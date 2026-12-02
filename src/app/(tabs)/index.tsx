@@ -48,6 +48,7 @@ export default function TodayScreen() {
       <Text style={styles.muted}>{formatDay(today)}</Text>
 
       <RecoveryTeaser />
+      {Object.keys(data.steps).length > 0 && <StepsTeaser />}
 
       <SectionTitle>Belastung vom Vortag</SectionTitle>
       <Card>
@@ -169,6 +170,24 @@ function RecoveryTeaser() {
           <Text style={[styles.muted, { fontSize: 13 }]}>
             {e ? `HRV ${e.hrv} ms · Ruhepuls ${e.rhr} bpm` : '2½ Minuten mit dem Pulsgurt, am besten direkt nach dem Aufwachen'}
           </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+      </Card>
+    </Pressable>
+  );
+}
+
+function StepsTeaser() {
+  const { data } = useStore();
+  const days = Object.keys(data.steps).sort();
+  const last = days[days.length - 1];
+  return (
+    <Pressable onPress={() => router.push('/steps')}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 }}>
+        <Ionicons name="walk-outline" size={26} color="#0EA5E9" />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.text, { fontWeight: '700' }]}>{fmt(data.steps[last])} Schritte</Text>
+          <Text style={[styles.muted, { fontSize: 13 }]}>{formatDay(last)} · aus Apple Health</Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color={colors.muted} />
       </Card>
