@@ -132,11 +132,27 @@ export default function TrainingScreen() {
             <Text style={[styles.muted, { fontSize: 12 }]}>Planen, folgen, eigene Bestenliste</Text>
           </Card>
         </Pressable>
+        <Pressable style={{ flex: 1 }} onPress={() => router.push('/mobility')}>
+          <Card style={{ padding: 12, gap: 6 }}>
+            <Ionicons name="body-outline" size={22} color={colors.success} />
+            <Text style={[styles.text, { fontWeight: '700' }]}>Mobility</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Geführtes Dehnen mit Ansage</Text>
+          </Card>
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
         <Pressable style={{ flex: 1 }} onPress={() => router.push('/heatmap')}>
           <Card style={{ padding: 12, gap: 6 }}>
             <Ionicons name="flame-outline" size={22} color={colors.primary} />
             <Text style={[styles.text, { fontWeight: '700' }]}>Meine Heatmap</Text>
             <Text style={[styles.muted, { fontSize: 12 }]}>Alle deine Wege auf einer Karte</Text>
+          </Card>
+        </Pressable>
+        <Pressable style={{ flex: 1 }} onPress={() => router.push('/year')}>
+          <Card style={{ padding: 12, gap: 6 }}>
+            <Ionicons name="trophy-outline" size={22} color={colors.warn} />
+            <Text style={[styles.text, { fontWeight: '700' }]}>Jahresrückblick</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Dein Jahr in Zahlen</Text>
           </Card>
         </Pressable>
       </View>

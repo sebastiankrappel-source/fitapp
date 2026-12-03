@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { RouteShape } from '@/components/charts';
 import { ShowMore } from '@/components/Daily';
+import { PhotoThumb } from '@/components/Photos';
 import { SportIcon } from '@/components/SportIcon';
 import { Button, Card, Chip, colors, EmptyState, NumberField, ProgressBar, Screen, Segmented, styles } from '@/components/ui';
 import { activeSeconds, bestEfforts, distanceOf, hrStats } from '@/lib/analysis';
@@ -76,12 +77,14 @@ function WorkoutCard({ w, pr }: { w: Workout; pr?: string }) {
   return (
     <Pressable onPress={() => router.push(`/workout/${w.id}`)}>
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-        {w.track.length > 10 && (
-          <View style={{ backgroundColor: colors.bg }}>
-            <RouteShape track={w.track} color={SPORTS[w.type].color} height={130} />
+        {(w.track.length > 10 || !!w.photos?.length) && (
+          <View style={{ backgroundColor: colors.bg, flexDirection: 'row' }}>
+            {w.track.length > 10 && <View style={{ flex: 1 }}><RouteShape track={w.track} color={SPORTS[w.type].color} height={130} /></View>}
+            {!!w.photos?.length && <View style={{ flex: 1 }}><PhotoThumb id={w.photos[0]} /></View>}
           </View>
         )}
         <View style={{ padding: 12, gap: 8 }}>
+
           <View style={[styles.row, { gap: 10 }]}>
             <SportIcon type={w.type} size={18} />
             <View style={{ flex: 1 }}>
@@ -101,6 +104,7 @@ function WorkoutCard({ w, pr }: { w: Workout; pr?: string }) {
           {SPORTS[w.type].sets && w.exercises.length > 0 && (
             <Text style={[styles.muted, { fontSize: 12 }]} numberOfLines={1}>{w.exercises.map((e) => e.name).join(', ')}</Text>
           )}
+          {w.note ? <Text style={[styles.text, { fontStyle: 'italic', fontSize: 14 }]} numberOfLines={2}>„{w.note}“</Text> : null}
           {pr && <Text style={{ fontSize: 12, fontWeight: '700', color: colors.warn }}>🏆 {pr}</Text>}
         </View>
       </Card>
@@ -160,6 +164,7 @@ function Calendar({ workouts, day, onDay }: { workouts: Workout[]; day: string |
           })}
         </View>
         <Text style={styles.muted}>{activeDays} aktive Tage · {monthW.length} Trainings · {fmt(Math.round(monthKm * 10) / 10)} km</Text>
+        <Button title="Monatsbericht" icon="document-text-outline" variant="secondary" small onPress={() => router.push('/month')} />
       </Card>
       <Card>
         <View style={[styles.row, { justifyContent: 'space-between' }]}>

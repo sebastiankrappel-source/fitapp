@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { BodyFigure, Fills } from '@/components/BodyFigure';
 import { FormCard, MotivationCard, RecordsCard, Vo2Card } from '@/components/Progress';
@@ -122,7 +122,20 @@ export default function StatsScreen() {
       />
       {tab === 'ueberblick' && (
         <>
-          <Button title="Alle Trainings ansehen" icon="time-outline" variant="secondary" onPress={() => router.push('/history')} />
+          <Pressable onPress={() => router.push('/year')}>
+            <View style={{ backgroundColor: '#1E1B4B', borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Text style={{ fontSize: 28 }}>🎉</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 17 }}>Jahresrückblick {new Date().getFullYear()}</Text>
+                <Text style={{ color: '#A5B4FC', fontSize: 13 }}>Deine Zahlen, Highlights und Bestzeiten</Text>
+              </View>
+              <Text style={{ color: '#A5B4FC', fontSize: 20 }}>›</Text>
+            </View>
+          </Pressable>
+          <View style={styles.row}>
+            <Button title="Monatsbericht" icon="document-text-outline" variant="secondary" onPress={() => router.push('/month')} style={{ flex: 1 }} />
+            <Button title="Alle Trainings" icon="time-outline" variant="secondary" onPress={() => router.push('/history')} style={{ flex: 1 }} />
+          </View>
           <Text style={styles.muted}>Diese Woche</Text>
           <View style={styles.tileGrid}>
             <StatTile label="Trainings" value={String(current.count)} color={colors.primary} />

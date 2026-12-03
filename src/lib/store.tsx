@@ -62,6 +62,10 @@ export type Workout = {
   note?: string;
   /** Von Hand eingetragene Strecke (km), wenn es keine GPS-Spur gibt */
   manualKm?: number;
+  /** Fotos (ids im Fotospeicher des Geräts) */
+  photos?: string[];
+  /** Mobility-Routine nach dem Training erledigt */
+  mobilityDone?: string;
 };
 
 /** Ein Abschnitt eines Intervall-Trainings: nach Strecke (m) oder Zeit (s) */

@@ -6,6 +6,8 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import { LineChart } from '@/components/charts';
 import { IntervalResults } from '@/components/Intervals';
 import { MapTrack } from '@/components/MapTrack';
+import { WorkoutPhotos } from '@/components/Photos';
+import { ROUTINES, routineFor } from '@/lib/mobility';
 import { VoiceInput } from '@/components/Mic';
 import { BestEffortsCard, ElevationCard, HrRecoveryCard, RouteCompareCard, RunTimeline, ShoePicker, WeatherRow } from '@/components/RunAnalysis';
 import { SportIcon } from '@/components/SportIcon';
@@ -263,6 +265,31 @@ export default function WorkoutAnalysisScreen() {
               {sport.sets && <StatTile label="Sätze" value={String(w.exercises.reduce((s, e) => s + countedSets(e.sets).length, 0))} />}
             </View>
 
+            {(() => {
+              const mr = routineFor(w.type, sport.pace, !!sport.sets);
+              const recent = Date.now() - Date.parse(w.finishedAt!) < 12 * 3600000;
+              if (w.mobilityDone) return <Text style={[styles.muted, { fontSize: 13 }]}>✓ Danach gedehnt: {ROUTINES.find((r) => r.id === w.mobilityDone)?.name}</Text>;
+              if (!recent) return null;
+              return (
+                <Pressable onPress={() => router.push(`/mobility?r=${mr.id}&w=${w.id}`)}>
+                  <View style={[styles.row, { backgroundColor: colors.successSoft, borderRadius: 14, padding: 12, gap: 10 }]}>
+                    <Text style={{ fontSize: 24 }}>🧘</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.text, { fontWeight: '700', color: colors.success }]}>Jetzt dehnen: {mr.name}</Text>
+                      <Text style={[styles.muted, { fontSize: 12 }]}>{mr.text} Mit Ansage.</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.success} />
+                  </View>
+                </Pressable>
+              );
+            })()}
+            {!w.note && !editing && (
+              <Pressable onPress={() => setEditing(true)} style={[styles.row, { gap: 8 }]}>
+                <Ionicons name="create-outline" size={18} color={colors.primary} />
+                <Text style={{ color: colors.primary, fontWeight: '600' }}>Notiz hinzufügen (auch per Sprache)</Text>
+              </Pressable>
+            )}
+            <WorkoutPhotos w={w} />
             {segs.length > 0 && (
               <Card>
                 <Text style={styles.h2}>Deine Segmente</Text>

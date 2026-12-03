@@ -201,3 +201,77 @@ export async function precacheTiles(center: LL, onProgress: (done: number, total
   }
   return urls.length;
 }
+
+/** Teilen-Bild für den Jahresrückblick: alle Wege des Jahres als Heatmap + große Zahlen */
+export async function shareYearImage(opts: { year: number; stats: [string, string][]; lines: string[]; tracks: LL[][]; color: string }) {
+  const W = 1080, H = 1920;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  const grad = g.createLinearGradient(0, 0, W, H);
+  grad.addColorStop(0, '#1E1B4B');
+  grad.addColorStop(1, '#0F172A');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, W, H);
+  const all = opts.tracks.flat();
+  if (all.length > 1) {
+    const lats = all.map((p) => p.lat), lons = all.map((p) => p.lon);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLon = Math.min(...lons), maxLon = Math.max(...lons);
+    const k = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
+    const w = (maxLon - minLon) * k || 1e-6, h = maxLat - minLat || 1e-6;
+    const box = { x: 80, y: 330, w: W - 160, h: 720 };
+    const s = Math.min(box.w / w, box.h / h);
+    const ox = box.x + (box.w - w * s) / 2, oy = box.y + (box.h - h * s) / 2;
+    g.lineWidth = 5;
+    g.lineJoin = 'round';
+    g.strokeStyle = opts.color;
+    g.globalAlpha = Math.max(0.15, Math.min(0.8, 6 / opts.tracks.length));
+    for (const tr of opts.tracks) {
+      g.beginPath();
+      thin(tr, 300).forEach((p, i) => {
+        const x = ox + (p.lon - minLon) * k * s, y = oy + (maxLat - p.lat) * s;
+        if (i) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      });
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  const font = (w: number, px: number) => `${w} ${px}px -apple-system, Helvetica, Arial`;
+  g.fillStyle = '#A5B4FC';
+  g.font = font(700, 40);
+  g.fillText('MEIN JAHR', 80, 140);
+  g.fillStyle = '#fff';
+  g.font = font(800, 150);
+  g.fillText(String(opts.year), 80, 280);
+  opts.stats.slice(0, 4).forEach(([v, l], i) => {
+    const x = 80 + (i % 2) * 470, y = 1170 + Math.floor(i / 2) * 210;
+    g.fillStyle = '#fff';
+    g.font = font(800, 88);
+    g.fillText(v, x, y);
+    g.fillStyle = '#A5B4FC';
+    g.font = font(500, 36);
+    g.fillText(l, x, y + 52);
+  });
+  g.fillStyle = '#E0E7FF';
+  g.font = font(500, 38);
+  opts.lines.slice(0, 4).forEach((t, i) => g.fillText(t.slice(0, 44), 80, 1640 + i * 58));
+  const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/png'));
+  const file = new File([blob], `jahr-${opts.year}.png`, { type: 'image/png' });
+  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+  if (nav.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return;
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
