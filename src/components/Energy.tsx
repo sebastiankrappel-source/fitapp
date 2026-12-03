@@ -15,7 +15,7 @@ export function EnergyCard({ date }: { date: string }) {
   const e = dayEnergy(data, date);
   const trend = more ? energyTrend(data) : null;
   const parts = [
-    { label: 'Grundumsatz', v: e.bmr, color: '#8E8E93' },
+    { label: 'Grundumsatz', v: e.bmr, color: colors.base },
     { label: e.hasSteps ? 'Alltag (Schritte)' : 'Alltag (geschätzt)', v: e.everyday, color: colors.primary },
     { label: 'Training', v: e.training, color: colors.danger },
     { label: 'Verdauung', v: e.digestion, color: colors.carbs },

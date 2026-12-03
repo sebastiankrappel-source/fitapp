@@ -91,7 +91,7 @@ export default function SleepScreen() {
   );
 }
 
-const barColor = (v: number) => (v >= 85 ? '#2F9E44' : v >= 65 ? '#E8890C' : '#E03131');
+const barColor = (v: number) => (v >= 85 ? colors.success : v >= 65 ? colors.warn : colors.danger);
 
 function sleepText(hours: number, cons: number | null) {
   let t = hours >= 95 ? 'Du hast genug geschlafen.' : hours >= 80 ? 'Fast genug Schlaf, etwas fehlt noch.' : 'Deutlich zu wenig Schlaf. Heute lieber nicht zu hart trainieren und früher ins Bett.';

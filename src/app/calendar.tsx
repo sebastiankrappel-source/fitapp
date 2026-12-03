@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { SportIcon } from '@/components/SportIcon';
-import { Button, Card, Chip, colors, Screen, styles } from '@/components/ui';
+import { Button, Card, Chip, colors, Screen, styles, Pager } from '@/components/ui';
 import { activeSeconds } from '@/lib/analysis';
 import { addDays, dateKey, parseKey, weekStart } from '@/lib/format';
 import { useRecorder } from '@/lib/recorder';
@@ -55,13 +55,7 @@ export default function CalendarScreen() {
 
   return (
     <Screen>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Pressable onPress={() => setMonday(addDays(monday, -7))} hitSlop={10} accessibilityLabel="Vorige Woche"><Ionicons name="chevron-back" size={24} color={colors.primary} /></Pressable>
-        <Pressable onPress={() => setMonday(dateKey(weekStart(new Date())))}>
-          <Text style={styles.h2}>{fmtD(start)} – {fmtD(end)}</Text>
-        </Pressable>
-        <Pressable onPress={() => setMonday(addDays(monday, 7))} hitSlop={10} accessibilityLabel="Nächste Woche"><Ionicons name="chevron-forward" size={24} color={colors.primary} /></Pressable>
-      </View>
+      <Pager title={`${fmtD(start)} – ${fmtD(end)}`} label="Woche" onPrev={() => setMonday(addDays(monday, -7))} onNext={() => setMonday(addDays(monday, 7))} onTitle={() => setMonday(dateKey(weekStart(new Date())))} />
       {sel && (
         <View style={[styles.row, { backgroundColor: colors.primarySoft, borderRadius: 12, padding: 10 }]}>
           <Text style={{ flex: 1, color: colors.primaryText, fontWeight: '600' }}>„{sel.title}“ verschieben: tippe auf den neuen Tag.</Text>

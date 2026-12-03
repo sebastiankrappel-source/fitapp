@@ -77,3 +77,13 @@ export function parseNum(text: string) {
   const n = parseFloat(text.replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 }
+
+/** Kleinster und größter Wert. Anders als Math.min(...arr) auch bei sehr langen Listen (z. B. GPS-Punkte) sicher. */
+export function minMax(arr: number[]) {
+  let min = Infinity, max = -Infinity;
+  for (const v of arr) {
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return { min, max };
+}

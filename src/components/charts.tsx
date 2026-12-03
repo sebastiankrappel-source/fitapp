@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { minMax } from '@/lib/format';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
@@ -159,22 +160,26 @@ export function LineChart({
 }
 
 /** Zeichnet die gelaufene Strecke (ohne Karte im Hintergrund). */
-export function RouteShape({ track, color = colors.primary, height = 220 }: {
+export function RouteShape({ track: full, color = colors.primary, height = 220 }: {
   track: TrackPoint[];
   color?: string;
   height?: number;
 }) {
   const [width, setWidth] = useState(0);
+  // Für die kleine Vorschau reichen ca. 300 Punkte (Pausen-Übergänge bleiben erhalten)
+  const track = useMemo(() => {
+    if (full.length <= 300) return full;
+    const step = full.length / 300;
+    return full.filter((p, i) => i % Math.ceil(step) === 0 || i === full.length - 1 || (i > 0 && p.seg !== full[i - 1].seg));
+  }, [full]);
   if (track.length < 2) return null;
 
   const lat0 = track[0].lat;
   const k = Math.cos((lat0 * Math.PI) / 180);
   const xs = track.map((p) => p.lon * k);
   const ys = track.map((p) => p.lat);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
+  const { min: minX, max: maxX } = minMax(xs);
+  const { min: minY, max: maxY } = minMax(ys);
   const margin = 14;
   const scale = Math.min(
     (width - margin * 2) / (maxX - minX || 1e-9),

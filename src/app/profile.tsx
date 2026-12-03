@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
-import { ReactNode, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { ReactNode, useEffect, useState } from 'react';
+import { Platform, Switch, Text, View } from 'react-native';
 
 import { SensorCard } from '@/components/SensorCard';
-import { Button, Card, Chip, colors, confirmAction, NumberField, Screen, SectionTitle, Segmented, styles } from '@/components/ui';
-import { pickBackup, saveBackup } from '@/lib/backup';
+import { Button, Card, Chip, colors, confirmAction, NumberField, Screen, SectionTitle, Segmented, styles, MenuList } from '@/components/ui';
+import { pickBackup, restorePhotos, saveBackup, useBackupPhotos } from '@/lib/backup';
+import { listSnapshots, loadSnapshot, Snapshot } from '@/lib/db';
+import { parseBackup } from '@/lib/backup';
 import { effectiveProfile, maxHrOf, ZONES } from '@/lib/analysis';
-import { fmt, formatDay } from '@/lib/format';
+import { dateKey, fmt, formatDay } from '@/lib/format';
 import { Profile, useStore, WeekGoals } from '@/lib/store';
 
 export default function ProfileScreen() {
@@ -18,10 +20,30 @@ export default function ProfileScreen() {
 
   const g = data.weekGoals;
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const photos = useBackupPhotos();
+  const [snaps, setSnaps] = useState<Omit<Snapshot, 'json'>[]>([]);
+  useEffect(() => {
+    if (Platform.OS === 'web') listSnapshots().then(setSnaps).catch(() => {});
+  }, []);
+
+  const restoreSnap = (date: string, workouts: number) =>
+    confirmAction(
+      'Tageskopie zurückholen?',
+      `Stand vom ${formatDay(date)} mit ${workouts} Trainings. Alles, was du seitdem eingetragen hast, geht dabei verloren.`,
+      'Zurückholen',
+      async () => {
+        const s = await loadSnapshot(date);
+        if (!s) return setBackupMsg('Kopie nicht gefunden.');
+        const r = parseBackup(s.json);
+        update(() => r.data);
+        setBackupMsg(`Stand vom ${formatDay(date)} wiederhergestellt.`);
+      },
+      true,
+    );
 
   const doBackup = async () => {
     try {
-      if (await saveBackup(data)) {
+      if (await saveBackup(data, photos)) {
         update((d) => ({ ...d, lastBackup: new Date().toISOString() }));
         setBackupMsg('Backup erstellt.');
       }
@@ -35,10 +57,11 @@ export default function ProfileScreen() {
       if (!restored) return;
       confirmAction(
         'Backup laden?',
-        `Das Backup enthält ${restored.workouts.length} Trainings. Deine aktuellen Daten auf diesem Gerät werden dadurch ersetzt.`,
+        `Das Backup enthält ${restored.data.workouts.length} Trainings${Object.keys(restored.photos).length ? ` und ${Object.keys(restored.photos).length} Fotos` : ''}. Deine aktuellen Daten auf diesem Gerät werden dadurch ersetzt.`,
         'Laden',
-        () => {
-          update(() => restored);
+        async () => {
+          update(() => restored.data);
+          await restorePhotos(restored.photos).catch(() => {});
           setBackupMsg('Backup geladen.');
         },
         true,
@@ -80,17 +103,28 @@ export default function ProfileScreen() {
         <Text style={[styles.muted, { fontSize: 12 }]}>0 = kein Ziel. Den Fortschritt siehst du auf „Heute“, die Woche beginnt am Montag.</Text>
       </Card>
 
-      <SectionTitle>Mehr</SectionTitle>
-      <Card style={{ gap: 4 }}>
-        <Button title="Laufschuhe" icon="footsteps-outline" variant="secondary" onPress={() => router.push('/shoes')} />
-        <Button title="Apple Health importieren" icon="walk-outline" variant="secondary" onPress={() => router.push('/steps')} />
-        <Button title="Zepp (Amazfit) importieren" icon="watch-outline" variant="secondary" onPress={() => router.push('/zepp')} />
-        <Button title="Erholung messen" icon="heart-outline" variant="secondary" onPress={() => router.push('/recovery')} />
-        <Button title="Startseite anpassen" icon="grid-outline" variant="secondary" onPress={() => router.push('/home-edit')} />
-        <Button title="Gewicht und Maße" icon="body-outline" variant="secondary" onPress={() => router.push('/body')} />
-        <Button title="Routen und Segmente" icon="git-branch-outline" variant="secondary" onPress={() => router.push('/routes')} />
-        <Button title={data.geminiKey ? 'KI (Gemini): eingerichtet ✓' : 'KI (Gemini) einrichten'} icon="sparkles-outline" variant="secondary" onPress={() => router.push('/ai-key')} />
-      </Card>
+      <MenuList
+        title="Daten holen"
+        items={[
+          { icon: 'walk-outline', title: 'Apple Health importieren', sub: 'Schritte, Schlaf, Ruhepuls, HRV, Gewicht', onPress: () => router.push('/steps') },
+          { icon: 'watch-outline', title: 'Zepp (Amazfit) importieren', sub: 'Export-Datei aus der Zepp-App', onPress: () => router.push('/zepp') },
+        ]}
+      />
+      <MenuList
+        title="Körper und Ausrüstung"
+        items={[
+          { icon: 'body-outline', title: 'Gewicht und Maße', onPress: () => router.push('/body') },
+          { icon: 'heart-outline', title: 'Erholung messen', sub: 'HRV mit dem Pulsgurt', onPress: () => router.push('/recovery') },
+          { icon: 'footsteps-outline', title: 'Laufschuhe', onPress: () => router.push('/shoes') },
+        ]}
+      />
+      <MenuList
+        title="Einstellungen"
+        items={[
+          { icon: 'grid-outline', title: 'Startseite anpassen', onPress: () => router.push('/home-edit') },
+          { icon: 'sparkles-outline', title: 'KI (Gemini)', right: data.geminiKey ? 'eingerichtet ✓' : undefined, onPress: () => router.push('/ai-key') },
+        ]}
+      />
 
       <SectionTitle>Zyklus</SectionTitle>
       <Card>
@@ -108,7 +142,7 @@ export default function ProfileScreen() {
           dem PC. Damit kannst du die Daten auch auf ein anderes Gerät holen.
         </Text>
         <Text style={[styles.muted, { fontSize: 13 }]}>
-          Letztes Backup: {data.lastBackup ? formatDay(data.lastBackup.slice(0, 10)) : 'noch keins'}
+          Letztes Backup: {data.lastBackup ? formatDay(dateKey(new Date(data.lastBackup))) : 'noch keins'}
         </Text>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
@@ -119,6 +153,19 @@ export default function ProfileScreen() {
           </View>
         </View>
         {backupMsg && <Text style={[styles.text, { color: colors.primaryText }]}>{backupMsg}</Text>}
+        <Text style={[styles.muted, { fontSize: 12 }]}>Das Backup enthält alle Daten und Fotos.</Text>
+        {snaps.length > 0 && (
+          <View style={{ gap: 6 }}>
+            <Text style={styles.label}>TAGESKOPIEN AUF DIESEM HANDY</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Die App legt jeden Tag automatisch eine Kopie an und behält die letzten 7. Damit kannst du ein Versehen rückgängig machen. Ein Backup in iCloud ersetzen sie nicht.</Text>
+            {snaps.map((x) => (
+              <View key={x.date} style={[styles.row, { justifyContent: 'space-between' }]}>
+                <Text style={styles.text}>{formatDay(x.date)} · {x.workouts} {x.workouts === 1 ? 'Training' : 'Trainings'}</Text>
+                <Button title="Zurückholen" small variant="ghost" onPress={() => restoreSnap(x.date, x.workouts)} />
+              </View>
+            ))}
+          </View>
+        )}
       </Card>
 
       <SectionTitle>Pulsgurt</SectionTitle>

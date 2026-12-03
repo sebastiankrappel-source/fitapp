@@ -1,3 +1,4 @@
+import { minMax } from './format';
 // Export eines Trainings als GPX oder FIT, z. B. zum Hochladen bei Strava.
 // Beide Formate enthalten Strecke, Höhe, Zeit und (falls vorhanden) Puls.
 
@@ -140,7 +141,7 @@ export function toFit(w: Workout) {
   const sport = ({ run: 1, trailrun: 1, treadmill: 1, walk: 11, nordicwalk: 11, hike: 17, ride: 2, roadbike: 2, mtb: 2, spinning: 2, swim: 5, openwater: 5, rowing: 15, xcski: 12, ski: 13, snowboard: 14 } as Record<string, number>)[w.type] ?? 0;
   const bpms = w.hr.map((h) => h.bpm);
   const avgHr = bpms.length ? Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length) : null;
-  const maxHr = bpms.length ? Math.max(...bpms) : null;
+  const maxHr = bpms.length ? minMax(bpms).max : null;
 
   // file_id
   const FID: [number, number, number][] = [[0, 1, ENUM], [1, 2, U16], [2, 2, U16], [4, 4, U32]];

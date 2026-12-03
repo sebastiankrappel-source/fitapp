@@ -18,7 +18,6 @@ import {
   colors,
   confirmDelete,
   EmptyState,
-  Input,
   ProgressBar,
   Screen,
   SectionTitle,

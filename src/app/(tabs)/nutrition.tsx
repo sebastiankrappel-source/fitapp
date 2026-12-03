@@ -19,8 +19,7 @@ import {
   ProgressBar,
   Screen,
   SectionTitle,
-  styles,
-} from '@/components/ui';
+  styles, Pager } from '@/components/ui';
 import { addDays, dateKey, fmt, formatDay } from '@/lib/format';
 import { Goals, Meal, newId, useStore } from '@/lib/store';
 
@@ -57,15 +56,7 @@ export default function NutritionScreen() {
 
   return (
     <Screen>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <IconButton icon="chevron-back" color={colors.primary} onPress={() => setDay(addDays(day, -1))} />
-        <Text style={styles.h2}>{isToday ? 'Heute' : formatDay(day)}</Text>
-        <IconButton
-          icon="chevron-forward"
-          color={isToday ? colors.border : colors.primary}
-          onPress={() => !isToday && setDay(addDays(day, 1))}
-        />
-      </View>
+      <Pager title={isToday ? 'Heute' : formatDay(day)} label="Tag" onPrev={() => setDay(addDays(day, -1))} onNext={() => setDay(addDays(day, 1))} nextDisabled={isToday} onTitle={isToday ? undefined : () => setDay(dateKey())} />
 
       <Card>
         <View style={[styles.row, { justifyContent: 'space-between' }]}>

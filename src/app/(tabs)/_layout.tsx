@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Tabs } from 'expo-router';
 import { ComponentProps } from 'react';
-import { ColorValue, Pressable } from 'react-native';
+import { ColorValue, Pressable, View } from 'react-native';
 
 import { colors } from '@/components/ui';
 
@@ -13,9 +13,13 @@ const icon =
     <Ionicons name={name} size={size} color={(color ?? colors.muted) as string} />
   );
 
-/** Rundes Profil-Symbol oben rechts → Profil & Einstellungen */
+/** Oben rechts: Suche und rundes Profil-Symbol → Profil & Einstellungen */
 function ProfileButton() {
   return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+    <Pressable onPress={() => router.push('/search')} accessibilityLabel="Suchen" hitSlop={6} style={({ pressed }) => ({ width: 38, height: 38, marginRight: 6, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+      <Ionicons name="search" size={22} color={colors.text} />
+    </Pressable>
     <Pressable
       onPress={() => router.push('/profile')}
       accessibilityLabel="Profil und Einstellungen"
@@ -33,6 +37,7 @@ function ProfileButton() {
     >
       <Ionicons name="person" size={20} color={colors.primaryText} />
     </Pressable>
+    </View>
   );
 }
 

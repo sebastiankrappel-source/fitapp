@@ -3,19 +3,18 @@ import { plannedToday } from '@/lib/schedule';
 import { overtraining } from '@/lib/overtraining';
 import { sleepCoach } from '@/lib/coach';
 import { energyLine } from '@/components/Energy';
+import { backupDue, saveBackup, useBackupPhotos } from '@/lib/backup';
 import { IntakeCard } from '@/components/Intake';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { BodyFigure, Fills } from '@/components/BodyFigure';
 import { dayTitle, Delta, goTrend, Ring, SecLabel, weekdayShort } from '@/components/Daily';
 import { SportIcon } from '@/components/SportIcon';
 import { Button, Card, colors, ProgressBar, Screen, SectionTitle, styles } from '@/components/ui';
 import { activeSeconds, distanceOf } from '@/lib/analysis';
-import {
-  bedtime, dayStrain, formatHm, metricById, metricCompare, outlook, recommendedStrain, recoveryForDay, scoreColor,
-  sleepNeed, sleepOn, sleepScore, workoutsOn, workoutStrain,
+import { dayStrain, formatHm, metricById, metricCompare, outlook, recommendedStrain, recoveryForDay, scoreColor, sleepOn, sleepScore, workoutsOn, workoutStrain,
 } from '@/lib/daily';
 import { findExercise, Region } from '@/lib/exerciseLibrary';
 import { addDays, dateKey, fmt, formatDuration, weekStart } from '@/lib/format';
@@ -39,6 +38,7 @@ export default function TodayScreen() {
       <DayHeader date={date} setDate={setDate} />
       <Rings date={date} />
       <OverloadBanner date={date} />
+      {isToday && <BackupReminder />}
       {sections.map((s) => {
         switch (s) {
           case 'werte': return <BodyValues key={s} date={date} />;
@@ -223,6 +223,38 @@ function OverloadBanner({ date }: { date: string }) {
       <Text style={[styles.text, { fontWeight: '800', color: c }]}>{o.level === 2 ? '⚠ Achtung: Übertraining möglich' : '⚠ Erste Zeichen von Überlastung'}</Text>
       {o.signs.map((s) => <Text key={s} style={[styles.text, { fontSize: 14 }]}>• {s}</Text>)}
       <Text style={[styles.muted, { fontSize: 13, lineHeight: 19 }]}>{o.text}</Text>
+    </Card>
+  );
+}
+
+/** Einmal pro Woche: an das Backup in iCloud/Dateien erinnern */
+function BackupReminder() {
+  const { data, update } = useStore();
+  const due = Platform.OS === 'web' && backupDue(data);
+  const photos = useBackupPhotos(due);
+  if (!due) return null;
+  const days = data.lastBackup ? Math.floor((Date.now() - Date.parse(data.lastBackup)) / 86400000) : null;
+  return (
+    <Card style={{ gap: 8, borderColor: colors.primary, borderWidth: 1.5 }}>
+      <View style={styles.row}>
+        <Ionicons name="cloud-upload-outline" size={22} color={colors.primary} />
+        <Text style={[styles.h2, { flex: 1 }]}>Zeit für ein Backup</Text>
+      </View>
+      <Text style={[styles.muted, { fontSize: 13 }]}>
+        {days === null ? 'Du hast noch kein Backup gespeichert.' : `Dein letztes Backup ist ${days} Tage alt.`} Tippe auf „Jetzt sichern“ und wähle „In Dateien sichern“ › iCloud Drive. Dann sind deine Daten und Fotos sicher, auch wenn mit dem Handy etwas passiert.
+      </Text>
+      <View style={styles.row}>
+        <Button
+          title="Jetzt sichern"
+          icon="cloud-upload-outline"
+          small
+          style={{ flex: 1 }}
+          onPress={async () => {
+            if (await saveBackup(data, photos).catch(() => false)) update((d) => ({ ...d, lastBackup: new Date().toISOString() }));
+          }}
+        />
+        <Button title="Später" small variant="ghost" onPress={() => update((d) => ({ ...d, backupSnooze: new Date(Date.now() - 4 * 86400000).toISOString() }))} />
+      </View>
     </Card>
   );
 }

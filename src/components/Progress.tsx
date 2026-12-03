@@ -145,7 +145,7 @@ export function MotivationCard({ data, workouts }: { data: AppData; workouts: Wo
   return (
     <>
       {fresh.length > 0 && (
-        <Card style={{ borderColor: '#D97706', borderWidth: 2 }}>
+        <Card style={{ borderColor: colors.warn, borderWidth: 2 }}>
           <Text style={styles.h2}>Neues Abzeichen!</Text>
           {fresh.map((b) => (
             <Text key={b.id} style={[styles.text, { fontSize: 17 }]}>

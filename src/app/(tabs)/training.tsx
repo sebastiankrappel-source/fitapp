@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/ExerciseDemo';
 import { SportIcon } from '@/components/SportIcon';
-import { Button, Card, colors, Screen, SectionTitle, styles } from '@/components/ui';
+import { Button, Card, colors, MenuList, Screen, SectionTitle, styles } from '@/components/ui';
 import { planStatus, RUN_PLANS } from '@/lib/runPlans';
 import { formatDuration } from '@/lib/format';
 import { useRecorder } from '@/lib/recorder';
@@ -89,7 +89,7 @@ export default function TrainingScreen() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.h2}>{plan.name}</Text>
                 <Text style={[styles.muted, { fontSize: 13 }]}>
-                  {plan.exercises.length} Übungen · {lastUsed(plan.name, done)}
+                  {plan.exercises.length} {plan.exercises.length === 1 ? 'Übung' : 'Übungen'} · {lastUsed(plan.name, done)}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.muted} />
@@ -107,72 +107,24 @@ export default function TrainingScreen() {
         }}
       />
 
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Pressable style={{ flex: 1 }} onPress={() => router.push('/exercises')}>
-          <Card style={{ padding: 12, gap: 6 }}>
-            <Ionicons name="body-outline" size={22} color={colors.primary} />
-            <Text style={[styles.text, { fontWeight: '700' }]}>Übungen</Text>
-            <Text style={[styles.muted, { fontSize: 12 }]}>Bibliothek mit Ausführung und Muskeln</Text>
-          </Card>
-        </Pressable>
-        <Pressable style={{ flex: 1 }} onPress={() => router.push('/generator')}>
-          <Card style={{ padding: 12, gap: 6 }}>
-            <Ionicons name="sparkles-outline" size={22} color={colors.primary} />
-            <Text style={[styles.text, { fontWeight: '700' }]}>Workout-Generator</Text>
-            <Text style={[styles.muted, { fontSize: 12 }]}>Ziel, Dauer, Geräte wählen</Text>
-          </Card>
-        </Pressable>
-      </View>
-
-      <Pressable onPress={() => router.push('/calendar')}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
-          <Ionicons name="calendar-outline" size={24} color={colors.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.text, { fontWeight: '700' }]}>Trainingskalender</Text>
-            <Text style={[styles.muted, { fontSize: 12 }]}>Woche planen, Einheiten verschieben</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Card>
-      </Pressable>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Pressable style={{ flex: 1 }} onPress={() => router.push('/route-ideas')}>
-          <Card style={{ padding: 12, gap: 6 }}>
-            <Ionicons name="compass-outline" size={22} color={colors.primary} />
-            <Text style={[styles.text, { fontWeight: '700' }]}>Runden-Vorschläge</Text>
-            <Text style={[styles.muted, { fontSize: 12 }]}>Rundkurs in der Nähe nach Wunschlänge</Text>
-          </Card>
-        </Pressable>
-        <Pressable style={{ flex: 1 }} onPress={() => router.push('/routes')}>
-          <Card style={{ padding: 12, gap: 6 }}>
-            <Ionicons name="git-branch-outline" size={22} color={colors.primary} />
-            <Text style={[styles.text, { fontWeight: '700' }]}>Routen und Segmente</Text>
-            <Text style={[styles.muted, { fontSize: 12 }]}>Planen, folgen, eigene Bestenliste</Text>
-          </Card>
-        </Pressable>
-        <Pressable style={{ flex: 1 }} onPress={() => router.push('/mobility')}>
-          <Card style={{ padding: 12, gap: 6 }}>
-            <Ionicons name="body-outline" size={22} color={colors.success} />
-            <Text style={[styles.text, { fontWeight: '700' }]}>Mobility</Text>
-            <Text style={[styles.muted, { fontSize: 12 }]}>Geführtes Dehnen mit Ansage</Text>
-          </Card>
-        </Pressable>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Pressable style={{ flex: 1 }} onPress={() => router.push('/heatmap')}>
-          <Card style={{ padding: 12, gap: 6 }}>
-            <Ionicons name="flame-outline" size={22} color={colors.primary} />
-            <Text style={[styles.text, { fontWeight: '700' }]}>Meine Heatmap</Text>
-            <Text style={[styles.muted, { fontSize: 12 }]}>Alle deine Wege auf einer Karte</Text>
-          </Card>
-        </Pressable>
-        <Pressable style={{ flex: 1 }} onPress={() => router.push('/year')}>
-          <Card style={{ padding: 12, gap: 6 }}>
-            <Ionicons name="trophy-outline" size={22} color={colors.warn} />
-            <Text style={[styles.text, { fontWeight: '700' }]}>Jahresrückblick</Text>
-            <Text style={[styles.muted, { fontSize: 12 }]}>Dein Jahr in Zahlen</Text>
-          </Card>
-        </Pressable>
-      </View>
+      <MenuList
+        title="Planen"
+        items={[
+          { icon: 'calendar-outline', title: 'Trainingskalender', sub: 'Woche planen, Einheiten verschieben', onPress: () => router.push('/calendar') },
+          { icon: 'sparkles-outline', title: 'Workout-Generator', sub: 'Ziel, Dauer und Geräte wählen', onPress: () => router.push('/generator') },
+          { icon: 'body-outline', title: 'Übungen', sub: 'Bibliothek mit Ausführung und Muskeln', onPress: () => router.push('/exercises') },
+          { icon: 'accessibility-outline', title: 'Mobility', sub: 'Geführtes Dehnen mit Ansage', onPress: () => router.push('/mobility'), color: colors.success },
+        ]}
+      />
+      <MenuList
+        title="Laufen und Radfahren"
+        items={[
+          { icon: 'compass-outline', title: 'Runden-Vorschläge', sub: 'Rundkurs in der Nähe nach Wunschlänge', onPress: () => router.push('/route-ideas') },
+          { icon: 'git-branch-outline', title: 'Routen und Segmente', sub: 'Planen, folgen, eigene Bestenliste', onPress: () => router.push('/routes') },
+          { icon: 'flame-outline', title: 'Meine Heatmap', sub: 'Alle deine Wege auf einer Karte', onPress: () => router.push('/heatmap') },
+          { icon: 'footsteps-outline', title: 'Schuhe', sub: 'Kilometer pro Paar', onPress: () => router.push('/shoes') },
+        ]}
+      />
 
       <SectionTitle right={<Button title={allSports ? 'Weniger' : 'Alle Sportarten'} variant="ghost" small onPress={() => setAllSports(!allSports)} />}>Weitere Sportarten</SectionTitle>
       {!allSports && (

@@ -3,7 +3,7 @@ import { VoiceInput } from '@/components/Mic';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Button, Card, colors, confirmDelete, EmptyState, Input, NumberField, ProgressBar, Screen, SectionTitle, styles } from '@/components/ui';
+import { Button, Card, colors, confirmDelete, EmptyState, NumberField, ProgressBar, Screen, SectionTitle, styles } from '@/components/ui';
 import { shoeKm } from '@/lib/shoes';
 import { fmt } from '@/lib/format';
 import { newId, Shoe, useStore } from '@/lib/store';
@@ -39,7 +39,7 @@ export default function ShoesScreen() {
             <Text style={styles.text}>
               <Text style={{ fontWeight: '800', fontSize: 22 }}>{fmt(km)}</Text> von {s.limitKm} km
             </Text>
-            <ProgressBar value={km} max={s.limitKm} color={pct >= 0.9 ? colors.danger : pct >= 0.75 ? '#D97706' : colors.success} />
+            <ProgressBar value={km} max={s.limitKm} color={pct >= 0.9 ? colors.danger : pct >= 0.75 ? colors.warn : colors.success} />
             {pct >= 0.9 && !s.retired && <Text style={[styles.text, { color: colors.danger }]}>Zeit für neue Schuhe: Die Dämpfung lässt nach etwa {s.limitKm} km spürbar nach.</Text>}
             <View style={[styles.row, { flexWrap: 'wrap' }]}>
               {!isDefault && !s.retired && <Button title="Als Standard" small variant="secondary" onPress={() => update((d) => ({ ...d, defaultShoe: s.id }))} />}

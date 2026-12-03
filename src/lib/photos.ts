@@ -57,3 +57,20 @@ export function pickPhotos(): Promise<string[]> {
     input.click();
   });
 }
+
+/** Alle Fotos (für das Backup) */
+export async function allPhotos(): Promise<Record<string, string>> {
+  if (typeof indexedDB === 'undefined') return {};
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const out: Record<string, string> = {};
+    const cur = db.transaction(STORE, 'readonly').objectStore(STORE).openCursor();
+    cur.onsuccess = () => {
+      const c = cur.result;
+      if (!c) return resolve(out);
+      out[String(c.key)] = c.value as string;
+      c.continue();
+    };
+    cur.onerror = () => reject(cur.error);
+  });
+}

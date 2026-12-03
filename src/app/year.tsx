@@ -5,7 +5,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 
 import { SecLabel } from '@/components/Daily';
 import { SportIcon } from '@/components/SportIcon';
-import { BarChart, Button, Card, colors, EmptyState, ProgressBar, Screen, Segmented, styles } from '@/components/ui';
+import { BarChart, Button, Card, colors, EmptyState, ProgressBar, Screen, Segmented, styles, Pager } from '@/components/ui';
 import { activeSeconds, bestEfforts, distanceOf, effectiveProfile, elevation, EFFORT_DISTANCES, haversine } from '@/lib/analysis';
 import { currentVo2, fitnessAge } from '@/lib/fitness';
 import { dateKey, fmt, formatDay, formatDuration } from '@/lib/format';
@@ -58,15 +58,7 @@ export default function YearScreen() {
 
   return (
     <Screen>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Pressable onPress={() => setYear(year - 1)} disabled={year <= minYear} hitSlop={10} accessibilityLabel="Voriges Jahr">
-          <Ionicons name="chevron-back" size={24} color={year <= minYear ? colors.border : colors.primary} />
-        </Pressable>
-        <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text }}>{year}</Text>
-        <Pressable onPress={() => setYear(year + 1)} disabled={year >= now} hitSlop={10} accessibilityLabel="Nächstes Jahr">
-          <Ionicons name="chevron-forward" size={24} color={year >= now ? colors.border : colors.primary} />
-        </Pressable>
-      </View>
+      <Pager title={String(year)} label="Jahr" onPrev={() => setYear(year - 1)} onNext={() => setYear(year + 1)} prevDisabled={year <= minYear} nextDisabled={year >= now} />
 
       {r.count === 0 ? (
         <EmptyState icon="calendar-outline" text={`In ${year} gibt es noch keine Trainings.`} />

@@ -1,3 +1,4 @@
+import { minMax } from './format';
 // Routen, Segmente und Teilen-Bild. Alles kostenlos: Routing über routing.openstreetmap.de (OSRM),
 // Höhe über Open-Meteo. Gespeichert wird nur auf dem Gerät.
 
@@ -116,8 +117,8 @@ export async function shareImage(opts: { title: string; sub: string; stats: [str
   // Strecke
   const pts = thin(opts.track, 800);
   if (pts.length > 1) {
-    const lats = pts.map((p) => p.lat), lons = pts.map((p) => p.lon);
-    const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLon = Math.min(...lons), maxLon = Math.max(...lons);
+    const la = minMax(pts.map((p) => p.lat)), lo = minMax(pts.map((p) => p.lon));
+    const minLat = la.min, maxLat = la.max, minLon = lo.min, maxLon = lo.max;
     const k = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
     const w = (maxLon - minLon) * k || 1e-6, h = maxLat - minLat || 1e-6;
     const box = { x: 90, y: 230, w: W - 180, h: 680 };
@@ -216,8 +217,8 @@ export async function shareYearImage(opts: { year: number; stats: [string, strin
   g.fillRect(0, 0, W, H);
   const all = opts.tracks.flat();
   if (all.length > 1) {
-    const lats = all.map((p) => p.lat), lons = all.map((p) => p.lon);
-    const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLon = Math.min(...lons), maxLon = Math.max(...lons);
+    const la = minMax(all.map((p) => p.lat)), lo = minMax(all.map((p) => p.lon));
+    const minLat = la.min, maxLat = la.max, minLon = lo.min, maxLon = lo.max;
     const k = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
     const w = (maxLon - minLon) * k || 1e-6, h = maxLat - minLat || 1e-6;
     const box = { x: 80, y: 330, w: W - 160, h: 720 };

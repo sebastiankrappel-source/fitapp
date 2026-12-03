@@ -1,6 +1,6 @@
 // Motivation: Wochen-Serie, Abzeichen und Monats-Challenges.
 import { activeSeconds, elevation, trackDistance } from './analysis';
-import { dateKey, weekStart } from './format';
+import { addDays, dateKey, weekStart } from './format';
 import { SPORTS } from './sports';
 import { RecoveryEntry, Workout } from './store';
 
@@ -28,9 +28,7 @@ function longestStreakUntil(workouts: Workout[]) {
   let run = 0, prev = '';
   const out: { key: string; len: number }[] = [];
   for (const k of keys) {
-    const p = new Date(k);
-    p.setDate(p.getDate() - 7);
-    run = prev === dateKey(p) ? run + 1 : 1;
+    run = prev === addDays(k, -7) ? run + 1 : 1;
     prev = k;
     out.push({ key: k, len: run });
   }

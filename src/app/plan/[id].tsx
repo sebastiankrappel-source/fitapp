@@ -50,7 +50,7 @@ export default function PlanPreviewScreen() {
           <View style={{ flex: 1, gap: 8 }}>
             <Text style={[styles.h2, { fontSize: 22 }]}>{plan.name}</Text>
             <View style={styles.chipWrap}>
-              <Text style={pill}>{plan.exercises.length} Übungen</Text>
+              <Text style={pill}>{plan.exercises.length} {plan.exercises.length === 1 ? 'Übung' : 'Übungen'}</Text>
               <Text style={pill}>{totalSets} Sätze</Text>
               <Text style={pill}>ca. {minutes} min</Text>
             </View>

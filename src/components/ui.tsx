@@ -230,7 +230,7 @@ export function StatTile({ label, value, color = colors.text, unit }: {
 }) {
   return (
     <View style={styles.tile}>
-      <Text style={[styles.tileValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[styles.tileValue, { color }, value.length > 6 && { fontSize: value.length > 8 ? 16 : 19 }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
         {unit ? <Text style={styles.tileUnit}> {unit}</Text> : null}
       </Text>
@@ -307,6 +307,8 @@ export const styles = StyleSheet.create({
   tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   barValue: { fontSize: 10, color: colors.muted, marginBottom: 2 },
   barLabel: { fontSize: 10, color: colors.muted, marginTop: 4 },
+  /** kleine Überschrift über Gruppen und in Karten */
+  label: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.muted },
 });
 
 /** Umschalter mit 2–4 Möglichkeiten (z. B. Muskeln | Ausführung | Verlauf). */
@@ -338,6 +340,73 @@ export function Segmented<T extends string>({ options, value, onChange }: {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+export type MenuItem = { icon: IconName; title: string; sub?: string; onPress: () => void; color?: string; right?: string };
+
+/** Einheitliche Liste mit Verweisen (Symbol, Titel, Untertitel, Pfeil) in einer Karte. */
+export function MenuList({ items, title }: { items: MenuItem[]; title?: string }) {
+  return (
+    <View style={{ gap: 6 }}>
+      {title && <Text style={styles.label}>{title.toUpperCase()}</Text>}
+      <View style={[styles.card, { padding: 0, gap: 0, overflow: 'hidden' }]}>
+        {items.map((it, i) => (
+          <Pressable
+            key={it.title}
+            onPress={it.onPress}
+            accessibilityRole="link"
+            style={({ pressed }) => [
+              styles.row,
+              { gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 52, backgroundColor: pressed ? colors.bg : 'transparent' },
+              i > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
+            ]}
+          >
+            <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={it.icon} size={19} color={it.color ?? colors.primaryText} />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={[styles.text, { fontWeight: '600' }]}>{it.title}</Text>
+              {!!it.sub && <Text style={[styles.muted, { fontSize: 12 }]} numberOfLines={2}>{it.sub}</Text>}
+            </View>
+            {!!it.right && <Text style={[styles.muted, { fontSize: 13 }]}>{it.right}</Text>}
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Einheitliche Blätter-Leiste: ‹ Titel › (Tag, Woche, Monat, Jahr) */
+export function Pager({ title, onPrev, onNext, prevDisabled, nextDisabled, onTitle, label = 'Zeitraum' }: {
+  title: string;
+  onPrev: () => void;
+  onNext: () => void;
+  prevDisabled?: boolean;
+  nextDisabled?: boolean;
+  onTitle?: () => void;
+  label?: string;
+}) {
+  const arrow = (dir: 'back' | 'forward', off: boolean | undefined, fn: () => void) => (
+    <Pressable
+      onPress={() => !off && fn()}
+      disabled={off}
+      hitSlop={10}
+      accessibilityLabel={dir === 'back' ? `Voriger ${label}` : `Nächster ${label}`}
+      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: off ? 'transparent' : colors.primarySoft, opacity: pressed ? 0.6 : 1 })}
+    >
+      <Ionicons name={dir === 'back' ? 'chevron-back' : 'chevron-forward'} size={22} color={off ? colors.border : colors.primaryText} />
+    </Pressable>
+  );
+  return (
+    <View style={[styles.row, { justifyContent: 'space-between' }]}>
+      {arrow('back', prevDisabled, onPrev)}
+      <Pressable onPress={onTitle} disabled={!onTitle} style={{ flex: 1 }}>
+        <Text style={[styles.h2, { textAlign: 'center', fontSize: 19 }]} numberOfLines={1}>{title}</Text>
+      </Pressable>
+      {arrow('forward', nextDisabled, onNext)}
     </View>
   );
 }

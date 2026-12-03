@@ -143,7 +143,7 @@ export function WeekBars({ items, height = 80, color, labels = true }: {
 export function SecLabel({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <View style={[styles.row, { justifyContent: 'space-between' }]}>
-      <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.muted, textTransform: 'uppercase' }}>{children}</Text>
+      <Text style={[styles.label, { textTransform: 'uppercase' }]}>{children}</Text>
       {right}
     </View>
   );
@@ -166,14 +166,17 @@ export function InfoBox({ title, text }: { title: string; text: string }) {
 
 /** Lange Listen: zuerst nur die ersten n, Rest über „Mehr anzeigen“ */
 export function ShowMore<T>({ items, first = 6, render }: { items: T[]; first?: number; render: (item: T, i: number) => ReactNode }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? items : items.slice(0, first);
+  // Lange Listen schrittweise zeigen (z. B. 15, 35, 55 …), damit nichts auf einmal gezeichnet werden muss
+  const [count, setCount] = useState(first);
+  const step = Math.max(first, 20);
+  const all = count >= items.length;
+  const shown = items.slice(0, count);
   return (
     <>
       {shown.map(render)}
       {items.length > first && (
-        <Pressable onPress={() => setAll(!all)} style={[styles.row, { justifyContent: 'center', paddingVertical: 8 }]}>
-          <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 15 }}>{all ? 'Weniger anzeigen' : `Mehr anzeigen (${items.length - first})`}</Text>
+        <Pressable onPress={() => setCount(all ? first : count + step)} style={[styles.row, { justifyContent: 'center', paddingVertical: 8 }]}>
+          <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 15 }}>{all ? 'Weniger anzeigen' : `Mehr anzeigen (${items.length - count} weitere)`}</Text>
           <Ionicons name={all ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
         </Pressable>
       )}

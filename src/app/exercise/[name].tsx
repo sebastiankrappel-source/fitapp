@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { BodyFigure, muscleFills } from '@/components/BodyFigure';
 import { ExerciseAnimation, ExerciseThumb } from '@/components/ExerciseDemo';
-import { BarChart, Card, colors, EmptyState, Input, Screen, Segmented, StatTile, styles } from '@/components/ui';
+import { BarChart, Card, colors, EmptyState, Screen, Segmented, StatTile, styles } from '@/components/ui';
 import { alternativesFor, findExercise } from '@/lib/exerciseLibrary';
 import { dateKey, fmt, formatDay, formatShort } from '@/lib/format';
 import { useStore } from '@/lib/store';

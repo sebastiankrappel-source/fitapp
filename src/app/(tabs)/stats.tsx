@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { BodyFigure, Fills } from '@/components/BodyFigure';
 import { FormCard, MotivationCard, RecordsCard, Vo2Card } from '@/components/Progress';
@@ -18,8 +18,7 @@ import {
   SectionTitle,
   Segmented,
   StatTile,
-  styles,
-} from '@/components/ui';
+  styles, MenuList } from '@/components/ui';
 import { activeSeconds, effectiveProfile, trackDistance, trainingLoad } from '@/lib/analysis';
 import { dateKey, fmt, formatDay, formatShort, weekStart } from '@/lib/format';
 import { findExercise, MUSCLE_GROUPS, Region } from '@/lib/exerciseLibrary';
@@ -122,20 +121,12 @@ export default function StatsScreen() {
       />
       {tab === 'ueberblick' && (
         <>
-          <Pressable onPress={() => router.push('/year')}>
-            <View style={{ backgroundColor: '#1E1B4B', borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Text style={{ fontSize: 28 }}>🎉</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 17 }}>Jahresrückblick {new Date().getFullYear()}</Text>
-                <Text style={{ color: '#A5B4FC', fontSize: 13 }}>Deine Zahlen, Highlights und Bestzeiten</Text>
-              </View>
-              <Text style={{ color: '#A5B4FC', fontSize: 20 }}>›</Text>
-            </View>
-          </Pressable>
-          <View style={styles.row}>
-            <Button title="Monatsbericht" icon="document-text-outline" variant="secondary" onPress={() => router.push('/month')} style={{ flex: 1 }} />
-            <Button title="Alle Trainings" icon="time-outline" variant="secondary" onPress={() => router.push('/history')} style={{ flex: 1 }} />
-          </View>
+          <MenuList
+            items={[
+              { icon: 'trophy-outline', title: `Jahresrückblick ${new Date().getFullYear()}`, sub: 'Deine Zahlen, Highlights und Bestzeiten', onPress: () => router.push('/year'), color: colors.warn },
+              { icon: 'document-text-outline', title: 'Monatsbericht', sub: 'Vergleich mit dem Vormonat', onPress: () => router.push('/month') },
+            ]}
+          />
           <Text style={styles.muted}>Diese Woche</Text>
           <View style={styles.tileGrid}>
             <StatTile label="Trainings" value={String(current.count)} color={colors.primary} />
@@ -182,10 +173,12 @@ export default function StatsScreen() {
           <FormCard workouts={workouts} profile={profile} />
           <Vo2Card workouts={workouts} profile={profile} />
           <RecordsCard workouts={workouts} />
-          <View style={styles.row}>
-            <Button title="Heatmap" icon="flame-outline" variant="secondary" onPress={() => router.push('/heatmap')} style={{ flex: 1 }} />
-            <Button title="Routen" icon="git-branch-outline" variant="secondary" onPress={() => router.push('/routes')} style={{ flex: 1 }} />
-          </View>
+          <MenuList
+            items={[
+              { icon: 'flame-outline', title: 'Meine Heatmap', onPress: () => router.push('/heatmap') },
+              { icon: 'git-branch-outline', title: 'Routen und Segmente', onPress: () => router.push('/routes') },
+            ]}
+          />
         </>
       )}
 
@@ -270,8 +263,12 @@ export default function StatsScreen() {
               </>
             )}
           </Card>
-          <Button title="Gewicht und Maße im Verlauf" icon="body-outline" variant="secondary" onPress={() => router.push('/body')} />
-          {data.cycle.enabled && <Button title="Zyklus" icon="water-outline" variant="secondary" onPress={() => router.push('/cycle')} />}
+          <MenuList
+            items={[
+              { icon: 'body-outline', title: 'Gewicht und Maße im Verlauf', onPress: () => router.push('/body') },
+              ...(data.cycle.enabled ? [{ icon: 'water-outline' as const, title: 'Zyklus', onPress: () => router.push('/cycle') }] : []),
+            ]}
+          />
         </>
       )}
     </Screen>

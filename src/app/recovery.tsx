@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 import { dayTitle, goTrend, InfoBox, Ring, SecLabel, ValueRow, WeekBars } from '@/components/Daily';
 import { SensorCard } from '@/components/SensorCard';
-import { Button, Card, Chip, colors, Screen, SectionTitle, styles } from '@/components/ui';
+import { Button, Card, Chip, colors, Screen, styles } from '@/components/ui';
 import { effectiveProfile } from '@/lib/analysis';
 import { fitnessCurve } from '@/lib/fitness';
 import { dayStrain, formatHm, metricById, metricCompare, recommendedStrain, recoveryForDay, scoreColor } from '@/lib/daily';
@@ -146,7 +146,7 @@ function Overview({ date, form }: { date: string; form: number }) {
       <View style={{ alignItems: 'center' }}>
         <Ring fraction={(r?.score ?? 0) / 100} color={scoreColor(r?.score ?? null)} size={170} stroke={7}>
           <Text style={{ fontSize: 42, fontWeight: '800', color: colors.text }}>{r?.score != null ? `${r.score} %` : '–'}</Text>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.6 }}>ERHOLUNG</Text>
+          <Text style={styles.label}>ERHOLUNG</Text>
         </Ring>
       </View>
       {r ? (

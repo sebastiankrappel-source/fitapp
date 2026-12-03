@@ -42,7 +42,7 @@ export function BestEffortsCard({ w, all }: { w: Workout; all: Workout[] }) {
                 <Text style={styles.muted}>  {formatPace((e.seconds / e.m) * 1000)} /km</Text>
               </Text>
               {pr ? (
-                <Text style={{ fontWeight: '700', color: '#B7791F' }}>🏆 {old === undefined ? 'Erste' : 'Bestzeit'}</Text>
+                <Text style={{ fontWeight: '700', color: colors.warn }}>🏆 {old === undefined ? 'Erste' : 'Bestzeit'}</Text>
               ) : (
                 <Text style={[styles.muted, { fontSize: 12 }]}>Best: {formatDuration(Math.round(old))}</Text>
               )}

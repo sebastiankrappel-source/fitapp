@@ -8,7 +8,7 @@ import { findExercise, LIBRARY, MUSCLE_GROUPS } from '@/lib/exerciseLibrary';
 import { useStore } from '@/lib/store';
 import { allExerciseNames } from '@/lib/workouts';
 import { ExerciseThumb } from './ExerciseDemo';
-import { Button, Chip, colors, Input, styles } from './ui';
+import { Button, Chip, colors, styles } from './ui';
 
 type Props = {
   /** Mit onPick: Liste zum Auswählen (+). Ohne: Antippen öffnet die Übung. */

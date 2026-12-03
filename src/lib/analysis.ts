@@ -1,3 +1,4 @@
+import { minMax } from './format';
 import { SPORTS } from './sports';
 // Berechnungen für die Trainings-Auswertung
 
@@ -18,8 +19,25 @@ export function haversine(a: LatLon, b: LatLon) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+/**
+ * Zwischenspeicher pro Strecke: Strecken ändern sich nach dem Speichern nicht mehr (neue Daten = neues Array),
+ * deshalb können aufwendige Auswertungen am Array hängen bleiben und werden nur einmal gerechnet.
+ */
+function cached<A extends object, R>(fn: (a: A) => R): (a: A) => R {
+  const cache = new WeakMap<A, { n: number; r: R }>();
+  return (a: A) => {
+    const n = Array.isArray(a) ? a.length : 0;
+    const hit = cache.get(a);
+    if (hit && hit.n === n) return hit.r; // live wächst das Array weiter, dann neu rechnen
+    const r = fn(a);
+    cache.set(a, { n, r });
+    return r;
+  };
+}
+
 /** Zurückgelegte Distanz bis zu jedem Punkt (Pausen-Lücken zählen nicht). */
-export function cumulativeDistance(track: TrackPoint[]) {
+export const cumulativeDistance = cached(cumulativeDistanceRaw);
+function cumulativeDistanceRaw(track: TrackPoint[]) {
   const out: number[] = [];
   let d = 0;
   track.forEach((p, i) => {
@@ -245,7 +263,8 @@ export const EFFORT_DISTANCES = [
 ];
 
 /** Schnellste Zeit (s) für jede Distanz innerhalb eines Trainings (gleitendes Fenster). */
-export function bestEfforts(track: TrackPoint[]) {
+export const bestEfforts = cached(bestEffortsRaw);
+function bestEffortsRaw(track: TrackPoint[]) {
   const cum = cumulativeDistance(track);
   const total = cum.length ? cum[cum.length - 1] : 0;
   const out: { m: number; label: string; seconds: number }[] = [];
@@ -273,7 +292,15 @@ export function bestEfforts(track: TrackPoint[]) {
  * Höhe geglättet, Anstieg und Abstieg in Metern.
  * Mit `dem` (Höhen aus einem Geländemodell an einzelnen Punkten) wird statt der ungenauen GPS-Höhe diese genutzt.
  */
+const elevCache = new WeakMap<TrackPoint[], { n: number; dem: unknown; r: ReturnType<typeof elevationRaw> }>();
 export function elevation(track: TrackPoint[], dem?: { i: number[]; alt: number[] }) {
+  const hit = elevCache.get(track);
+  if (hit && hit.n === track.length && hit.dem === dem) return hit.r;
+  const r = elevationRaw(track, dem);
+  elevCache.set(track, { n: track.length, dem, r });
+  return r;
+}
+function elevationRaw(track: TrackPoint[], dem?: { i: number[]; alt: number[] }) {
   const cumAll = cumulativeDistance(track);
   let xs: number[];
   let raw: number[];
@@ -304,8 +331,8 @@ export function elevation(track: TrackPoint[], dem?: { i: number[]; alt: number[
   return {
     up: Math.round(up),
     down: Math.round(down),
-    min: Math.round(Math.min(...smooth)),
-    max: Math.round(Math.max(...smooth)),
+    min: Math.round(minMax(smooth).min),
+    max: Math.round(minMax(smooth).max),
     /** x = km, y = Höhe in m */
     series: smooth.map((y, i) => ({ x: xs[i] / 1000, y })),
     fromDem: !!(dem && dem.i.length >= 10),
@@ -340,7 +367,15 @@ export function gradeFactor(g: number) {
  * Steigungsbereinigtes Tempo: Wie viele Meter wären auf flacher Strecke "gleich anstrengend" gewesen?
  * Ergebnis: gesamt und pro Kilometer das Verhältnis flache Meter / echte Meter.
  */
+const gapCache = new WeakMap<Point[], { track: TrackPoint[]; n: number; r: ReturnType<typeof gradeAdjustedRaw> }>();
 export function gradeAdjusted(track: TrackPoint[], series: Point[]) {
+  const hit = gapCache.get(series);
+  if (hit && hit.track === track && hit.n === track.length) return hit.r;
+  const r = gradeAdjustedRaw(track, series);
+  gapCache.set(series, { track, n: track.length, r });
+  return r;
+}
+function gradeAdjustedRaw(track: TrackPoint[], series: Point[]) {
   if (series.length < 2) return null;
   const cum = cumulativeDistance(track);
   let flat = 0;

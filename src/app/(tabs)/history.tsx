@@ -1,13 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { RouteShape } from '@/components/charts';
 import { ShowMore } from '@/components/Daily';
 import { PhotoThumb } from '@/components/Photos';
 import { SportIcon } from '@/components/SportIcon';
-import { Button, Card, Chip, colors, EmptyState, NumberField, ProgressBar, Screen, Segmented, styles } from '@/components/ui';
+import { Button, Card, Chip, colors, EmptyState, NumberField, ProgressBar, Screen, Segmented, styles, Pager } from '@/components/ui';
 import { activeSeconds, bestEfforts, distanceOf, hrStats } from '@/lib/analysis';
 import { dateKey, fmt, formatDuration, formatPace } from '@/lib/format';
 import { SPORT_ORDER, SPORTS } from '@/lib/sports';
@@ -24,7 +24,7 @@ export default function HistoryScreen() {
   const [filter, setFilter] = useState<SportType | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const used = SPORT_ORDER.filter((t) => done.some((w) => w.type === t));
-  const list = done.filter((w) => (!filter || w.type === filter) && (!day || dateKey(new Date(w.startedAt)) === day));
+  const list = useMemo(() => done.filter((w) => (!filter || w.type === filter) && (!day || dateKey(new Date(w.startedAt)) === day)), [done, filter, day]);
   const prs = usePrs(done);
 
   return (
@@ -61,7 +61,7 @@ function usePrs(done: Workout[]) {
   }, [done]);
 }
 
-function WorkoutCard({ w, pr }: { w: Workout; pr?: string }) {
+const WorkoutCard = memo(function WorkoutCard({ w, pr }: { w: Workout; pr?: string }) {
   const hr = hrStats(w.hr);
   const secs = activeSeconds(w);
   const dist = distanceOf(w);
@@ -110,7 +110,7 @@ function WorkoutCard({ w, pr }: { w: Workout; pr?: string }) {
       </Card>
     </Pressable>
   );
-}
+});
 
 /** Monatskalender: Trainingstage farbig, Jahresziel in km */
 function Calendar({ workouts, day, onDay }: { workouts: Workout[]; day: string | null; onDay: (d: string | null) => void }) {
@@ -135,11 +135,7 @@ function Calendar({ workouts, day, onDay }: { workouts: Workout[]; day: string |
   return (
     <>
       <Card>
-        <View style={[styles.row, { justifyContent: 'space-between' }]}>
-          <Pressable onPress={() => shift(-1)} hitSlop={10} accessibilityLabel="Voriger Monat"><Ionicons name="chevron-back" size={22} color={colors.primary} /></Pressable>
-          <Text style={styles.h2}>{MON[ym.m]} {ym.y}</Text>
-          <Pressable onPress={() => shift(1)} hitSlop={10} accessibilityLabel="Nächster Monat"><Ionicons name="chevron-forward" size={22} color={colors.primary} /></Pressable>
-        </View>
+        <Pager title={`${MON[ym.m]} ${ym.y}`} label="Monat" onPrev={() => shift(-1)} onNext={() => shift(1)} />
         <View style={{ flexDirection: 'row' }}>
           {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => <Text key={d} style={[styles.muted, { flex: 1, textAlign: 'center', fontSize: 12 }]}>{d}</Text>)}
         </View>

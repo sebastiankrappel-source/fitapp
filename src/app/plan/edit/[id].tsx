@@ -13,7 +13,6 @@ import {
   confirmDelete,
   EmptyState,
   IconButton,
-  Input,
   NumberField,
   Screen,
   styles,

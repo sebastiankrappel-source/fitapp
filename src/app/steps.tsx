@@ -80,7 +80,7 @@ export default function StepsScreen() {
             <BarChart data={last14.map((d) => ({ label: formatShort(d).slice(0, 5), value: data.steps[d] ?? 0 }))} color="#0EA5E9" height={120} />
             <View style={{ gap: 4 }}>
               <Text style={styles.muted}>Ziel 8.000 Schritte, Ø diese Woche</Text>
-              <ProgressBar value={weekAvg} max={8000} color={weekAvg >= 8000 ? colors.success : '#0EA5E9'} />
+              <ProgressBar value={weekAvg} max={8000} color={weekAvg >= 8000 ? colors.success : colors.strain} />
             </View>
           </Card>
         </>

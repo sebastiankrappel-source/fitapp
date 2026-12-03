@@ -54,7 +54,8 @@ export default function HeatmapScreen() {
     return { cells: seen.size, newThisMonth, last: perRun[perRun.length - 1], explorer };
   }, [list]);
 
-  const km = list.reduce((s, w) => s + trackDistance(w.track), 0) / 1000;
+  const km = useMemo(() => list.reduce((s, w) => s + trackDistance(w.track), 0) / 1000, [list]);
+  const tracks = useMemo(() => list.map((w) => w.track), [list]);
   const color = filter === 'rad' ? SPORTS.ride.color : SPORTS.run.color;
 
   return (
@@ -73,7 +74,7 @@ export default function HeatmapScreen() {
         <EmptyState icon="map-outline" text="Noch keine Strecken. Nach deinen ersten Läufen siehst du hier alle Wege auf einer Karte." />
       ) : (
         <Card>
-          <MapTrack track={[]} others={list.map((w) => w.track)} color={color} height={460} interactive />
+          <MapTrack track={[]} others={tracks} color={color} height={460} interactive />
           <Text style={styles.muted}>
             {list.length} Trainings · {fmt(km)} km. Je kräftiger die Farbe, desto öfter warst du dort.
           </Text>

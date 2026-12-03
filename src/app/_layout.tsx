@@ -71,6 +71,7 @@ export default function RootLayout() {
               <Stack.Screen name="cycle" options={{ title: 'Zyklus' }} />
               <Stack.Screen name="ai-key" options={{ title: 'KI (Gemini)' }} />
               <Stack.Screen name="food-add" options={{ title: 'Essen hinzufügen' }} />
+              <Stack.Screen name="search" options={{ title: 'Suche' }} />
             </Stack>
           </ThemeProvider>
         </RecorderProvider>

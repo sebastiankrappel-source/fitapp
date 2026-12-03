@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { toLL } from '@/lib/geo';
 
-import { effectiveProfile, elevation, gradeAdjusted, gradeFactor, liveGrade, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
+import { cumulativeDistance, effectiveProfile, elevation, gradeAdjusted, gradeFactor, liveGrade, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
 import { fmt, formatDuration, formatKm, formatPace } from '@/lib/format';
 import { gpsLabel } from '@/lib/gpsPreview';
 import { useRecorder } from '@/lib/recorder';
@@ -26,6 +26,7 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
   const [view, setView] = useState<'karte' | 'zahlen'>('karte');
   const { height } = useWindowDimensions();
   const route = w.routeId ? data.routes.find((r) => r.id === w.routeId) : undefined;
+  const planLL = useMemo(() => route?.points.map(toLL), [route]);
 
   const sport = SPORTS[w.type];
   const paused = !!w.pausedAt;
@@ -57,6 +58,28 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
   const gpsText = rec.gps === 'off' ? 'kein GPS' : gl.text;
   const gpsColor = gl.tone === 'ok' ? colors.success : gl.tone === 'warn' ? colors.muted : colors.danger;
 
+  const lockView = (
+    <LockScreen
+      distance={formatKm(rec.distance)}
+      time={formatDuration(rec.elapsed)}
+      avg={speedAvg}
+      unit={unit}
+      bpm={bpm}
+      paused={paused}
+      interval={rec.interval && !rec.interval.done ? `${rec.interval.label} · noch ${rec.interval.unit === 'm' ? `${Math.ceil(rec.interval.left)} m` : formatDuration(Math.ceil(rec.interval.left))}` : undefined}
+      onUnlock={() => setLocked(false)}
+    />
+  );
+  // Gesperrt: nur die schwarze Anzeige zeichnen, nicht Karte und Diagramme darunter (spart Akku, GPS läuft unverändert weiter)
+  if (locked) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+        {lockView}
+      </>
+    );
+  }
+
   return (
     <>
       {/* Beim Sperren auch die Kopfzeile (Zurück-Pfeil) ausblenden */}
@@ -82,7 +105,7 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
       {view === 'karte' ? (
         <>
           <View style={{ marginHorizontal: -16 }}>
-            <MapTrack track={w.track} height={Math.max(260, height - 420)} color={sport.color} live radius={0} plan={route?.points.map(toLL)} />
+            <MapTrack track={w.track} height={Math.max(260, height - 420)} color={sport.color} live radius={0} plan={planLL} />
             <View style={{ flexDirection: 'row', height: 6 }}>
               {ZONES.map((z, i) => <View key={z.name} style={{ flex: 1, backgroundColor: z.color, opacity: i === zi ? 1 : 0.25 }} />)}
             </View>
@@ -174,7 +197,7 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
         </Card>
       )}
 
-      <MapTrack track={w.track} height={170} color={sport.color} live plan={route?.points.map(toLL)} />
+      <MapTrack track={w.track} height={170} color={sport.color} live plan={planLL} />
 
       <View style={styles.row}>
         {paused ? (
@@ -192,18 +215,6 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
       {sensors.status !== 'connected' && <SensorCard compact />}
       <Button title="Training verwerfen" icon="trash-outline" variant="ghost" small onPress={onDiscard} />
 
-      {locked && (
-        <LockScreen
-          distance={formatKm(rec.distance)}
-          time={formatDuration(rec.elapsed)}
-          avg={speedAvg}
-          unit={unit}
-          bpm={bpm}
-          paused={paused}
-          interval={rec.interval && !rec.interval.done ? `${rec.interval.label} · noch ${rec.interval.unit === 'm' ? `${Math.ceil(rec.interval.left)} m` : formatDuration(Math.ceil(rec.interval.left))}` : undefined}
-          onUnlock={() => setLocked(false)}
-        />
-      )}
     </>
   );
 }
@@ -212,12 +223,7 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
 function lapText(w: Workout, dist: number, pace: boolean) {
   const km = Math.floor(dist / 1000);
   if (km < 1 || w.track.length < 2) return '–';
-  const cum: number[] = [0];
-  for (let i = 1; i < w.track.length; i++) {
-    const a = w.track[i - 1], b = w.track[i];
-    const dy = (b.lat - a.lat) * 111320, dx = (b.lon - a.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180);
-    cum.push(cum[i - 1] + Math.hypot(dx, dy));
-  }
+  const cum = cumulativeDistance(w.track); // einmal pro Strecke gerechnet, nicht jede Sekunde
   const at = (m: number) => w.track[Math.max(0, cum.findIndex((c) => c >= m))]?.t ?? 0;
   const s = at(km * 1000) - at((km - 1) * 1000);
   return pace ? formatPace(s) : fmt(3600 / Math.max(1, s));

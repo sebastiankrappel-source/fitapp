@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { askPersist, dbGet, dbSet, hasIDB, snapshotIfDue } from './db';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 
 import { applyTheme, ThemeMode } from './theme';
 
@@ -189,6 +190,8 @@ export type AppData = {
   mapLayer: MapLayer;
   /** Zeitpunkt des letzten Backups (ISO) */
   lastBackup?: string;
+  /** „Später“ bei der Backup-Erinnerung gedrückt (ISO) */
+  backupSnooze?: string;
   recovery: RecoveryEntry[];
   shoes: Shoe[];
   /** Neue Läufe bekommen automatisch diesen Schuh */
@@ -325,6 +328,38 @@ export function migrate(raw: Partial<AppData> & Record<string, unknown>): AppDat
 }
 
 const STORAGE_KEY = 'fitapp-data-v1';
+const DB_KEY = 'data';
+
+/** Gespeicherte Daten als JSON-Text laden */
+async function loadRaw(): Promise<string | null> {
+  if (Platform.OS === 'web' && hasIDB()) {
+    try {
+      const v = await dbGet<string>(DB_KEY);
+      if (v) return v;
+    } catch {
+      // IndexedDB nicht verfügbar → unten localStorage
+    }
+  }
+  return AsyncStorage.getItem(STORAGE_KEY);
+}
+
+/** Speichern. Web: IndexedDB (viel Platz) plus eine Tageskopie; der alte localStorage-Eintrag wird danach freigegeben. */
+async function saveRaw(d: AppData) {
+  const json = JSON.stringify(d);
+  if (Platform.OS === 'web' && hasIDB()) {
+    await dbSet(DB_KEY, json);
+    const today = new Date();
+    const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    snapshotIfDue(key, json, d.workouts.length).catch(() => {});
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // egal
+    }
+    return;
+  }
+  await AsyncStorage.setItem(STORAGE_KEY, json);
+}
 
 // ---------- Speicher (React Context) ----------
 
@@ -339,17 +374,44 @@ const StoreContext = createContext<Store | null>(null);
 export function DataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData | null>(null);
 
-  // Beim Start: gespeicherte Daten vom Gerät laden
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Beim Start: gespeicherte Daten vom Gerät laden (Web: IndexedDB, frühere Versionen: localStorage)
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
+    loadRaw()
       .then((raw) => setData(raw ? migrate(JSON.parse(raw)) : DEFAULT_DATA))
       .catch(() => setData(DEFAULT_DATA));
+    if (Platform.OS === 'web') askPersist();
   }, []);
 
-  // Bei jeder Änderung: Daten auf dem Gerät speichern
+  // Bei Änderungen speichern: gebündelt (höchstens alle 1,5 s), beim Verlassen der App sofort
+  const pending = useRef<AppData | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushSave = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const d = pending.current;
+    if (!d) return;
+    pending.current = null;
+    saveRaw(d)
+      .then(() => setSaveError(null))
+      .catch((e) => setSaveError(e instanceof Error ? e.message : String(e)));
+  }, []);
   useEffect(() => {
-    if (data) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
-  }, [data]);
+    if (!data) return;
+    pending.current = data;
+    if (!timer.current) timer.current = setTimeout(flushSave, 1500);
+  }, [data, flushSave]);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onHide = () => document.visibilityState === 'hidden' && flushSave();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', flushSave);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', flushSave);
+    };
+  }, [flushSave]);
 
   // Darstellung (hell/dunkel) anwenden
   const theme = data?.theme ?? 'auto';
@@ -367,7 +429,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  return <StoreContext.Provider value={{ data, update }}>{children}</StoreContext.Provider>;
+  return (
+    <StoreContext.Provider value={{ data, update }}>
+      {children}
+      {saveError && (
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 90, backgroundColor: '#B91C1C', borderRadius: 12, padding: 12 }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>Speichern hat nicht geklappt</Text>
+          <Text style={{ color: '#fff', fontSize: 13 }}>Bitte sofort unter Profil ein Backup speichern. ({saveError})</Text>
+        </View>
+      )}
+    </StoreContext.Provider>
+  );
 }
 
 export function useStore() {

@@ -9,7 +9,7 @@ import { newId, useStore, Workout, WorkoutExercise, WorkoutSet } from '@/lib/sto
 import { lastSetsFor, oneRepMax, personalBests, progressionTip } from '@/lib/workouts';
 import { ExerciseThumb } from './ExerciseDemo';
 import { ExerciseList } from './ExercisePicker';
-import { Button, Card, colors, confirmDelete, IconButton, Input, NumberField, styles } from './ui';
+import { Button, Card, colors, confirmDelete, IconButton, NumberField, styles } from './ui';
 
 /** Übungen, Sätze, Gewichte und Wiederholungen eines Krafttrainings bearbeiten. */
 export function StrengthEditor({ workout, onSetDone }: { workout: Workout; onSetDone?: () => void }) {

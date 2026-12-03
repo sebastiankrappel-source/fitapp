@@ -6,7 +6,7 @@ import { distanceToLine, LL, toLL } from './geo';
 import { router } from 'expo-router';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { activeSeconds, effectiveProfile, maxHrOf, recentSpeed, trackDistance, zoneIndex } from './analysis';
+import { activeSeconds, effectiveProfile, haversine, maxHrOf, recentSpeed, trackDistance, zoneIndex } from './analysis';
 import { watchCadence } from './cadence';
 import { watchDemoLocation, watchLocation } from './location';
 import { useSensors } from './sensors';
@@ -119,15 +119,26 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       const w = activeRef.current;
       if (!w) return;
       const seconds = activeSeconds(w);
-      setElapsed(seconds);
+      // Bildschirm aus / App im Hintergrund: Anzeige nicht neu zeichnen (Ansagen, Puls und GPS laufen weiter)
+      const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+      if (visible) setElapsed(seconds);
       if (!w.pausedAt) {
         const last = sensors.latest.current;
         if (last && Date.now() - last.at < 5000) hrBuffer.current.push({ t: Math.round(seconds), bpm: last.bpm });
       }
-      const fullTrack = [...w.track, ...trackBuffer.current];
-      const dist = trackDistance(fullTrack);
-      setDistance(dist);
-      setSpeed(w.pausedAt ? 0 : recentSpeed(fullTrack));
+      // Nur das Ende der Strecke neu verarbeiten: die gespeicherte Strecke ist schon ausgerechnet (Zwischenspeicher),
+      // dazu kommen die Punkte der letzten Sekunden. Spart Rechenzeit und Akku, an der Genauigkeit ändert sich nichts.
+      const buf = trackBuffer.current;
+      let dist = trackDistance(w.track);
+      for (let i = 0; i < buf.length; i++) {
+        const prev = i ? buf[i - 1] : w.track[w.track.length - 1];
+        if (prev && prev.seg === buf[i].seg) dist += haversine(prev, buf[i]);
+      }
+      const fullTrack = buf.length ? [...w.track.slice(-120), ...buf] : w.track.slice(-120);
+      if (visible) {
+        setDistance(dist);
+        setSpeed(w.pausedAt ? 0 : recentSpeed(fullTrack));
+      }
       if (!w.pausedAt && SPORTS[w.type].gps) coach(w, fullTrack, dist, seconds);
       if (w.interval) intervalTick(w, dist, seconds);
       if (w.routeId && !routeRef.current) {
@@ -196,7 +207,14 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     const inInterval = !!w.interval && !!ivStep;
 
     // Auto-Pause: GPS ist frisch, aber du bewegst dich seit 10 s kaum noch
-    const segPts = track.filter((p) => p.seg === segRef.current);
+    // nur die letzten 30 s des aktuellen Abschnitts ansehen
+    const segPts: TrackPoint[] = [];
+    for (let i = track.length - 1; i >= 0; i--) {
+      const p = track[i];
+      if (p.seg !== segRef.current) break;
+      if (segPts.length && segPts[0].t - p.t > 0 && track[track.length - 1].t - p.t > 30) break;
+      segPts.unshift(p);
+    }
     if (
       set.autoPause && ivStep?.kind !== 'rest' && segPts.length > 1 && now - lastFixAt.current < 5000 &&
       segPts[segPts.length - 1].t - segPts[0].t >= 15 && recentSpeed(segPts, 10) < 0.7

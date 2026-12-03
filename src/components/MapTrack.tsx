@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Pressable, Text, View } from 'react-native';
-import Svg, { Circle, Polyline } from 'react-native-svg';
+import Svg, { Circle, G, Polyline } from 'react-native-svg';
 
 import { MapLayer, TrackPoint, useStore } from '@/lib/store';
 import { colors } from './ui';
@@ -40,7 +40,7 @@ type LL = { lat: number; lon: number };
  * Karte (OpenStreetMap / Satellit) mit der gelaufenen Strecke.
  * Ohne Strecke zeigt sie die Umgebung um `here`.
  */
-export function MapTrack({
+export const MapTrack = memo(function MapTrack({
   track, height = 200, color = colors.primary, here, live, marker, others, onExpand, interactive, onTap, progress, plan, extra, radius = 16, heatColor,
 }: {
   track: TrackPoint[];
@@ -75,8 +75,27 @@ export function MapTrack({
   const view = useRef<{ left: number; top: number; z: number } | null>(null);
   const { data, update } = useStore();
   const layer = LAYERS[data.mapLayer] ?? LAYERS.karte;
-  const own = track.length ? track : here ? [{ ...here, t: 0, seg: 0 }] : [];
-  const pts: LL[] = [...own, ...(others?.length ? others.flat() : []), ...(plan ?? []), ...(extra ?? [])];
+  const own = useMemo(() => (track.length ? track : here ? [{ ...here, t: 0, seg: 0 }] : []), [track, here?.lat, here?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ausschnitt einmal pro Strecke berechnen (ohne riesige Arrays zu kopieren)
+  const box = useMemo(() => {
+    let n = 0, minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+    const add = (arr: LL[] | undefined) => {
+      if (!arr) return;
+      for (const p of arr) {
+        n++;
+        if (p.lat < minLat) minLat = p.lat;
+        if (p.lat > maxLat) maxLat = p.lat;
+        if (p.lon < minLon) minLon = p.lon;
+        if (p.lon > maxLon) maxLon = p.lon;
+      }
+    };
+    add(own);
+    others?.forEach(add);
+    add(plan);
+    add(extra);
+    return n ? { n, minLat, maxLat, minLon, maxLon } : null;
+  }, [own, others, plan, extra]);
+  const pts = { length: box?.n ?? 0 };
 
   const responder = useRef(
     PanResponder.create({
@@ -103,15 +122,11 @@ export function MapTrack({
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
 
-  let content = null;
-  if (width > 0) {
-    const fit = pts.length ? pts : [{ lat: 51.16, lon: 10.45 }];
-    const lats = fit.map((p) => p.lat);
-    const lons = fit.map((p) => p.lon);
-    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-    const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+  // Zoomstufe, Ursprung und Linien nur neu rechnen, wenn sich Strecke, Größe oder Zoom ändern – nicht beim Verschieben
+  const geo = useMemo(() => {
+    if (width <= 0) return null;
+    const minLat = box?.minLat ?? 51.16, maxLat = box?.maxLat ?? 51.16, minLon = box?.minLon ?? 10.45, maxLon = box?.maxLon ?? 10.45;
     const pad = 24;
-
     // Größte Zoomstufe, bei der die ganze Strecke hineinpasst
     let z0 = 17;
     for (; z0 > 3; z0--) {
@@ -119,12 +134,44 @@ export function MapTrack({
       const b = project(minLat, maxLon, z0);
       if (b.x - a.x <= width - 2 * pad && b.y - a.y <= height - 2 * pad) break;
     }
-    if (pts.length === 1) z0 = 16;
-    if (!pts.length) z0 = 5;
+    if (box?.n === 1) z0 = 16;
+    if (!box) z0 = 5;
     const z = Math.max(2, Math.min(19, z0 + dz));
     const c0 = project((minLat + maxLat) / 2, (minLon + maxLon) / 2, z);
-    const left = c0.x - width / 2 - pan.x;
-    const top = c0.y - height / 2 - pan.y;
+    const ox = c0.x - width / 2;
+    const oy = c0.y - height / 2;
+    const toPx = (p: LL) => {
+      const q = project(p.lat, p.lon, z);
+      return { x: q.x - ox, y: q.y - oy };
+    };
+    /** Linien in Pixeln; Punkte, die weniger als `minPx` vom letzten entfernt sind, fallen weg (je nach Zoom) */
+    const lines = (tr: (LL & { seg?: number })[], minPx = 1.2) => {
+      const out: string[] = [];
+      let lx = 0, ly = 0;
+      tr.forEach((p, i) => {
+        const q = toPx(p);
+        const isLast = i === tr.length - 1 || tr[i + 1].seg !== p.seg;
+        if (i === 0 || p.seg !== tr[i - 1].seg) {
+          out.push(`${q.x.toFixed(1)},${q.y.toFixed(1)}`);
+          lx = q.x; ly = q.y;
+        } else if (isLast || Math.abs(q.x - lx) + Math.abs(q.y - ly) >= minPx) {
+          out[out.length - 1] += ` ${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+          lx = q.x; ly = q.y;
+        }
+      });
+      return out;
+    };
+    return { z, ox, oy, toPx, lines, otherLines: (others ?? []).flatMap((tr) => lines(tr, 2)) };
+  }, [width, height, box, dz, others]);
+  const ownLines = useMemo(() => (geo ? geo.lines(own) : []), [geo, own]);
+  const planLine = useMemo(() => (geo && plan && plan.length > 1 ? geo.lines(plan)[0] : null), [geo, plan]);
+  const extraLine = useMemo(() => (geo && extra && extra.length > 1 ? geo.lines(extra)[0] : null), [geo, extra]);
+
+  let content = null;
+  if (geo) {
+    const { z, toPx } = geo;
+    const left = geo.ox - pan.x;
+    const top = geo.oy - pan.y;
     view.current = { left, top, z };
 
     const tiles: { key: string; x: number; y: number; url: string }[] = [];
@@ -134,33 +181,16 @@ export function MapTrack({
       for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + height) / TILE); ty++) {
         if (ty < 0 || ty >= max) continue;
         const wx = ((tx % max) + max) % max;
-        urls.forEach((u, li) => tiles.push({ key: `${li}-${tx}-${ty}`, x: tx * TILE - left, y: ty * TILE - top, url: u(z, wx, ty) }));
+        urls.forEach((u, li) => tiles.push({ key: `${li}-${z}-${tx}-${ty}`, x: tx * TILE - left, y: ty * TILE - top, url: u(z, wx, ty) }));
       }
     }
 
-    const toPx = (p: LL) => {
-      const q = project(p.lat, p.lon, z);
-      return { x: q.x - left, y: q.y - top };
-    };
-    const lines = (tr: (LL & { seg?: number })[]) => {
-      const out: string[] = [];
-      tr.forEach((p, i) => {
-        const q = toPx(p);
-        const s = `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
-        if (i === 0 || p.seg !== tr[i - 1].seg) out.push(s);
-        else out[out.length - 1] += ` ${s}`;
-      });
-      return out;
-    };
-    const otherLines = (others ?? []).flatMap((tr) => lines(tr.filter((_, i) => i % 3 === 0)));
     const mk = marker ? toPx(marker) : null;
-    const shown = progress === undefined ? own : own.slice(0, Math.max(1, Math.round(own.length * progress)));
-    const segments = lines(shown);
-    const ghost = progress !== undefined ? lines(own) : [];
+    const shownN = progress === undefined ? own.length : Math.max(1, Math.round(own.length * progress));
+    const segments = progress === undefined ? ownLines : geo.lines(own.slice(0, shownN));
+    const ghost = progress !== undefined ? ownLines : [];
     const first = own.length ? toPx(own[0]) : null;
-    const last = shown.length ? toPx(shown[shown.length - 1]) : null;
-    const planLine = plan && plan.length > 1 ? lines(plan)[0] : null;
-    const extraLine = extra && extra.length > 1 ? lines(extra)[0] : null;
+    const last = shownN ? toPx(own[shownN - 1]) : null;
 
     content = (
       <>
@@ -168,7 +198,8 @@ export function MapTrack({
           <Image key={t.key} source={{ uri: t.url }} style={{ position: 'absolute', left: t.x, top: t.y, width: TILE, height: TILE }} />
         ))}
         <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
-          {otherLines.map((s, i) => (
+          <G transform={`translate(${pan.x},${pan.y})`}>
+          {geo.otherLines.map((s, i) => (
             <Polyline key={`o${i}`} points={s} fill="none" stroke={heatColor ?? color} strokeOpacity={0.35} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
           ))}
           {planLine && <Polyline points={planLine} fill="none" stroke="#4F46E5" strokeWidth={4} strokeDasharray="8,6" strokeLinejoin="round" strokeLinecap="round" />}
@@ -194,6 +225,7 @@ export function MapTrack({
             <Circle cx={last.x} cy={last.y} r={6} fill="#DC2626" stroke="#fff" strokeWidth={2} />
           )}
           {mk && <Circle cx={mk.x} cy={mk.y} r={8} fill="#111827" stroke="#fff" strokeWidth={3} />}
+          </G>
         </Svg>
       </>
     );
@@ -257,4 +289,4 @@ export function MapTrack({
       </Text>
     </View>
   );
-}
+});

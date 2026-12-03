@@ -5,7 +5,7 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 
 import { Scrubber } from '@/components/Daily';
 import { MapTrack } from '@/components/MapTrack';
-import { Button, Chip, colors, Input, styles } from '@/components/ui';
+import { Button, Chip, colors, EmptyState, Input, Screen, styles } from '@/components/ui';
 import { cumulativeDistance, haversine } from '@/lib/analysis';
 import { leaderboard, thin, toPair } from '@/lib/geo';
 import { fmt, formatDuration, formatKm, formatPace } from '@/lib/format';
@@ -53,7 +53,13 @@ export default function MapScreen() {
     return () => clearInterval(id2);
   }, [playing, speed, w?.track.length]);
 
-  if (!w || w.track.length < 2) return <Stack.Screen options={{ title: 'Karte' }} />;
+  if (!w || w.track.length < 2)
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: 'Karte' }} />
+        <EmptyState icon="map-outline" text={w ? 'Dieses Training hat keine GPS-Strecke.' : 'Dieses Training gibt es nicht mehr.'} />
+      </Screen>
+    );
   const sport = SPORTS[w.type];
   const n = w.track.length;
   const idx = Math.min(n - 1, Math.round(pos * (n - 1)));

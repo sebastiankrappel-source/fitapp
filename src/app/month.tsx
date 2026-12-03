@@ -1,11 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useState } from 'react';
 
 import { SecLabel } from '@/components/Daily';
 import { SportIcon } from '@/components/SportIcon';
-import { Card, colors, EmptyState, Screen, styles } from '@/components/ui';
+import { Card, colors, EmptyState, Screen, styles, Pager } from '@/components/ui';
 import { activeSeconds, bestEfforts, distanceOf } from '@/lib/analysis';
 import { dayStrain, recoveryForDay } from '@/lib/daily';
 import { dateKey, fmt, formatDay, formatDuration } from '@/lib/format';
@@ -48,11 +47,7 @@ export default function MonthScreen() {
 
   return (
     <Screen>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Pressable onPress={() => shift(-1)} hitSlop={10} accessibilityLabel="Voriger Monat"><Ionicons name="chevron-back" size={24} color={colors.primary} /></Pressable>
-        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{MONTHS[ym.m]} {ym.y}</Text>
-        <Pressable onPress={() => !isNow && shift(1)} hitSlop={10} accessibilityLabel="Nächster Monat"><Ionicons name="chevron-forward" size={24} color={isNow ? colors.border : colors.primary} /></Pressable>
-      </View>
+      <Pager title={`${MONTHS[ym.m]} ${ym.y}`} label="Monat" onPrev={() => shift(-1)} onNext={() => shift(1)} nextDisabled={isNow} />
       <View style={{ backgroundColor: colors.primarySoft, borderRadius: 14, padding: 12 }}>
         <Text style={{ color: colors.primaryText, fontWeight: '600', lineHeight: 21 }}>{summary}</Text>
       </View>
