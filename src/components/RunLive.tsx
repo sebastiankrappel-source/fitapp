@@ -1,245 +1,197 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack } from 'expo-router';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, Switch, Text, useWindowDimensions, View } from 'react-native';
-import { toLL } from '@/lib/geo';
+import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { cumulativeDistance, effectiveProfile, elevation, gradeAdjusted, gradeFactor, liveGrade, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
-import { fmt, formatDuration, formatKm, formatPace } from '@/lib/format';
-import { gpsLabel } from '@/lib/gpsPreview';
+import { toLL } from '@/lib/geo';
+import { formatDuration, formatKm, formatPace, fmt } from '@/lib/format';
 import { useRecorder } from '@/lib/recorder';
-import { useSensors } from '@/lib/sensors';
 import { SPORTS } from '@/lib/sports';
-import { RunSettings, useStore, Workout } from '@/lib/store';
+import { useStore, Workout } from '@/lib/store';
 import { IntervalBanner } from './Intervals';
 import { MapTrack } from './MapTrack';
-import { SensorCard } from './SensorCard';
-import { Button, Card, Chip, colors, styles } from './ui';
+import { MicButton } from './Mic';
+import {
+  ExpandedStats, K, LayersSheet, Pill, RoundBtn, RunControls, SensorSheet, SettingsSheet, StatCard, useRunValues,
+} from './StravaRun';
 
-/** Ansicht während Laufen/Radfahren: große Zahlen, Pulszone, Karte, Sperren. */
-export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () => void; onDiscard: () => void }) {
+/**
+ * Aufnahme beim Laufen/Radfahren, aufgebaut wie in der Strava-App:
+ * Karte über den ganzen Bildschirm, Werte-Karte (Puls · Zeit · Tempo · Distanz), orange Pause-Taste,
+ * pausiert „Fortsetzen“ und „Fertig“, danach „Aktivität speichern“.
+ */
+export function RunLive({ w, onDiscard }: { w: Workout; onDiscard: () => void }) {
   const rec = useRecorder();
-  const sensors = useSensors();
   const { data } = useStore();
+  const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
+  const [H, setH] = useState(winH);
+  const [bottomH, setBottomH] = useState(220);
   const [locked, setLocked] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [view, setView] = useState<'karte' | 'zahlen'>('karte');
-  const { height } = useWindowDimensions();
+  const [expanded, setExpanded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [sheet, setSheet] = useState<null | 'layers' | 'settings' | 'sensor'>(null);
+  const [zoom, setZoom] = useState(0);
+  const [reset, setReset] = useState(0);
   const route = w.routeId ? data.routes.find((r) => r.id === w.routeId) : undefined;
   const planLL = useMemo(() => route?.points.map(toLL), [route]);
+  const v = useRunValues(w, w.type);
 
   const sport = SPORTS[w.type];
   const paused = !!w.pausedAt;
-  const maxHr = maxHrOf(effectiveProfile(data));
-  const bpm = sensors.status === 'connected' ? sensors.bpm : null;
-  const zi = bpm ? zoneIndex(bpm, maxHr) : -1;
-  const zone = zi >= 0 ? ZONES[zi] : null;
-  const avgSpeed = rec.elapsed > 0 ? rec.distance / rec.elapsed : 0;
-  const set = data.runSettings;
-
-  const speedNow = sport.pace ? (rec.speed > 0 ? formatPace(1000 / rec.speed) : '–') : fmt(rec.speed * 3.6);
-  const speedAvg = sport.pace ? formatPace(1000 / avgSpeed) : fmt(avgSpeed * 3.6);
   const unit = sport.pace ? '/km' : 'km/h';
+  const avgSpeed = rec.elapsed > 0 ? rec.distance / rec.elapsed : 0;
+  const speedAvg = sport.pace ? formatPace(1000 / avgSpeed) : fmt(avgSpeed * 3.6);
 
-  // Steigung und steigungsbereinigtes Tempo (GAP). Nicht bei jedem GPS-Punkt neu rechnen.
-  const n5 = Math.floor(w.track.length / 5);
-  const grade = useMemo(() => (sport.gps ? liveGrade(w.track) : null), [n5]); // eslint-disable-line react-hooks/exhaustive-deps
-  const n30 = Math.floor(w.track.length / 30);
-  const ratio = useMemo(() => {
-    if (!sport.pace || w.track.length < 30) return null;
-    const el = elevation(w.track);
-    return el ? gradeAdjusted(w.track, el.series)?.ratio ?? null : null;
-  }, [n30]); // eslint-disable-line react-hooks/exhaustive-deps
-  const gradeText = grade === null ? '–' : `${grade > 0.005 ? '+' : grade < -0.005 ? '−' : ''}${Math.abs(Math.round(grade * 100))} %`;
-  const gapNow = sport.pace && rec.speed > 0 ? formatPace(1000 / rec.speed / gradeFactor(grade ?? 0)) : '–';
-  const gapAvg = ratio && rec.distance > 0 ? formatPace((rec.elapsed / (rec.distance * ratio)) * 1000) : speedAvg;
-
-  const gl = gpsLabel(rec.gps, rec.gpsAcc);
-  const gpsText = rec.gps === 'off' ? 'kein GPS' : gl.text;
-  const gpsColor = gl.tone === 'ok' ? colors.success : gl.tone === 'warn' ? colors.muted : colors.danger;
-
-  const lockView = (
-    <LockScreen
-      distance={formatKm(rec.distance)}
-      time={formatDuration(rec.elapsed)}
-      avg={speedAvg}
-      unit={unit}
-      bpm={bpm}
-      paused={paused}
-      interval={rec.interval && !rec.interval.done ? `${rec.interval.label} · noch ${rec.interval.unit === 'm' ? `${Math.ceil(rec.interval.left)} m` : formatDuration(Math.ceil(rec.interval.left))}` : undefined}
-      onUnlock={() => setLocked(false)}
-    />
-  );
-  // Gesperrt: nur die schwarze Anzeige zeichnen, nicht Karte und Diagramme darunter (spart Akku, GPS läuft unverändert weiter)
+  // Gesperrt: nur die schwarze Anzeige zeichnen (spart Akku, GPS läuft unverändert weiter)
   if (locked) {
     return (
       <>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
-        {lockView}
+        <LockScreen
+          distance={formatKm(rec.distance)}
+          time={formatDuration(rec.elapsed)}
+          avg={speedAvg}
+          unit={unit}
+          bpm={v.bpm}
+          paused={paused}
+          interval={rec.interval && !rec.interval.done ? `${rec.interval.label} · noch ${rec.interval.unit === 'm' ? `${Math.ceil(rec.interval.left)} m` : formatDuration(Math.ceil(rec.interval.left))}` : undefined}
+          onUnlock={() => setLocked(false)}
+        />
       </>
     );
   }
 
+  if (saving) {
+    return <SaveScreen w={w} onContinue={() => setSaving(false)} onDiscard={onDiscard} />;
+  }
+
+  const title = rec.gps === 'ok' || rec.gps === 'off' ? sport.label : rec.gps === 'searching' ? 'GPS wird gesucht …' : rec.gps === 'weak' ? 'GPS ungenau' : String(rec.gps);
+  const titleColor = rec.gps === 'ok' || rec.gps === 'off' ? K.text : rec.gps === 'searching' || rec.gps === 'weak' ? K.yellow : K.red;
+  const top = insets.top + 10;
+  const controls = <RunControls paused={paused} onPause={rec.pause} onResume={rec.resume} onFinish={() => setSaving(true)} />;
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/training'));
+
   return (
-    <>
-      {/* Beim Sperren auch die Kopfzeile (Zurück-Pfeil) ausblenden */}
-      <Stack.Screen options={{ headerShown: !locked, gestureEnabled: !locked }} />
-      <View style={styles.row}>
-        <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: gpsColor }}>
-          ● {gpsText}
-          {sensors.status === 'connected' ? ' · Pulsgurt' : ''}
-          {rec.cadence ? ` · ${rec.cadence} Schritte/min` : ''}
-        </Text>
-        <Pressable onPress={() => setView(view === 'karte' ? 'zahlen' : 'karte')} hitSlop={8} accessibilityLabel="Ansicht wechseln" style={{ marginRight: 14 }}>
-          <Ionicons name={view === 'karte' ? 'speedometer-outline' : 'map-outline'} size={24} color={colors.text} />
-        </Pressable>
-        <Pressable onPress={() => setShowSettings(!showSettings)} hitSlop={8} accessibilityLabel="Einstellungen fürs Laufen">
-          <Ionicons name="settings-outline" size={24} color={colors.text} />
-        </Pressable>
-      </View>
-
-      {showSettings && <RunSettingsCard />}
-
-      {rec.interval && w.interval && <IntervalBanner iv={rec.interval} steps={w.interval.steps} />}
-
-      {view === 'karte' ? (
-        <>
-          <View style={{ marginHorizontal: -16 }}>
-            <MapTrack track={w.track} height={Math.max(260, height - 420)} color={sport.color} live radius={0} plan={planLL} />
-            <View style={{ flexDirection: 'row', height: 6 }}>
-              {ZONES.map((z, i) => <View key={z.name} style={{ flex: 1, backgroundColor: z.color, opacity: i === zi ? 1 : 0.25 }} />)}
-            </View>
-          </View>
-          {paused && (
-            <Text style={{ textAlign: 'center', fontSize: 13, fontWeight: '700', color: colors.danger }}>
-              {w.autoPaused ? 'AUTO-PAUSE · läuft beim Loslaufen weiter' : 'PAUSIERT'}
-            </Text>
-          )}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
-            {(data.runFields.length ? data.runFields : ['time', 'dist', 'pace', 'hr']).slice(0, 4).map((k) => {
-              const v =
-                k === 'time' ? formatDuration(rec.elapsed)
-                : k === 'dist' ? formatKm(rec.distance)
-                : k === 'pace' ? speedNow
-                : k === 'avg' ? speedAvg
-                : k === 'hr' ? (bpm ? String(bpm) : '–')
-                : k === 'cad' ? (rec.cadence ? String(rec.cadence) : '–')
-                : k === 'grade' ? gradeText
-                : k === 'gap' ? gapNow
-                : k === 'avggap' ? gapAvg
-                : lapText(w, rec.distance, sport.pace);
-              const l = k === 'dist' ? 'km' : k === 'pace' || k === 'avg' || k === 'gap' || k === 'avggap' ? `${FIELDS[k]} ${unit}` : FIELDS[k];
-              return (
-                <View key={k} style={{ width: '50%', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 34, fontWeight: '800', color: k === 'hr' && zone ? zone.color : colors.text, fontVariant: ['tabular-nums'] }}>{v}</Text>
-                  <Text style={[styles.muted, { fontSize: 12 }]}>{l}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <View style={styles.row}>
-            {paused ? (
-              <Button title="Weiter" icon="play" onPress={rec.resume} style={{ flex: 1 }} />
-            ) : (
-              <Button title="Pause" icon="pause" variant="secondary" onPress={rec.pause} style={{ flex: 1 }} />
-            )}
-            <Button title="Beenden" icon="stop" onPress={onFinish} style={{ flex: 1, backgroundColor: colors.danger }} />
-            <Pressable onPress={() => setLocked(true)} accessibilityLabel="Sperren" style={{ width: 50, height: 50, borderRadius: 14, backgroundColor: '#14161C', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="lock-closed" size={20} color="#fff" />
-            </Pressable>
-          </View>
-        </>
-      ) : (
-        <>
-
-      <View style={{ alignItems: 'center' }}>
-        <Text style={{ fontSize: 13, fontWeight: '700', color: paused ? colors.danger : colors.muted }}>
-          {paused ? (w.autoPaused ? 'AUTO-PAUSE · läuft beim Loslaufen weiter' : 'PAUSIERT') : 'Zeit'}
-        </Text>
-        <Text style={{ fontSize: 64, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'], lineHeight: 70 }}>
-          {formatDuration(rec.elapsed)}
-        </Text>
-      </View>
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Big value={formatKm(rec.distance)} label="Distanz km" />
-        <Big value={speedNow} label={`Tempo jetzt ${unit}`} />
-        <Big value={speedAvg} label={`Ø Tempo ${unit}`} />
-        <Big
-          value={bpm ? String(bpm) : '–'}
-          label={zone ? `Puls · ${zone.name}` : 'Puls'}
-          color={zone?.color}
+    <View style={{ flex: 1, backgroundColor: K.bg }} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
+      <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>
+        <MapTrack
+          track={w.track}
+          height={H}
+          color={K.orange}
+          live
+          follow
+          bare
+          interactive
+          radius={0}
+          plan={planLL}
+          centerY={Math.max(120, (H - bottomH) / 2 + 20)}
+          zoomDelta={zoom}
+          resetKey={reset}
+          creditTop={top + 52}
         />
-        {sport.gps && <Big value={gradeText} label="Steigung" color={grade !== null && Math.abs(grade) >= 0.03 ? (grade > 0 ? colors.danger : colors.success) : undefined} />}
-        {sport.pace && <Big value={gapNow} label={`GAP jetzt ${unit}`} />}
       </View>
 
-      {bpm !== null && (
-        <Card style={{ padding: 10, gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            {ZONES.map((z, i) => (
-              <View
-                key={z.name}
-                style={{
-                  flex: 1, height: 10, borderRadius: 4, backgroundColor: z.color,
-                  opacity: i === zi ? 1 : 0.25,
-                  borderWidth: set.zoneAlert && i === set.targetZone ? 2 : 0,
-                  borderColor: colors.text,
-                }}
-              />
-            ))}
-          </View>
-          {set.zoneAlert && (
-            <Text style={[styles.muted, { fontSize: 12 }]}>
-              Zielzone: {ZONES[set.targetZone].name} ({ZONES[set.targetZone].label}). Ansage, wenn du länger darüber oder darunter bist.
-            </Text>
-          )}
-        </Card>
-      )}
-
-      <MapTrack track={w.track} height={170} color={sport.color} live plan={planLL} />
-
-      <View style={styles.row}>
-        {paused ? (
-          <Button title="Weiter" icon="play" onPress={rec.resume} style={{ flex: 1 }} />
-        ) : (
-          <Button title="Pause" icon="pause" variant="secondary" onPress={rec.pause} style={{ flex: 1 }} />
-        )}
-        <Button title="Sperren" icon="lock-closed" onPress={() => setLocked(true)} style={{ flex: 1, backgroundColor: '#14161C' }} />
+      {/* oben links: einklappen (Training läuft weiter); rechts: Kartentypen, Zoom, Position, Sperre, Einstellungen */}
+      <View style={{ position: 'absolute', left: 14, top }}>
+        <RoundBtn icon="chevron-down" label="Karte einklappen, Training läuft weiter" onPress={back} />
       </View>
-      <Button title="Beenden" icon="stop" onPress={onFinish} style={{ backgroundColor: colors.danger }} />
-
-        </>
+      <View style={{ position: 'absolute', right: 14, top, gap: 10 }}>
+        <RoundBtn icon="layers-outline" label="Kartentypen" onPress={() => setSheet('layers')} />
+        <RoundBtn icon="add" label="Hineinzoomen" onPress={() => setZoom(Math.min(3, zoom + 1))} />
+        <RoundBtn icon="remove" label="Herauszoomen" onPress={() => setZoom(Math.max(-6, zoom - 1))} />
+        <RoundBtn icon="navigate" label="Zu meiner Position" onPress={() => { setZoom(0); setReset(reset + 1); }} />
+        <RoundBtn icon="lock-closed" label="Bildschirm sperren" onPress={() => setLocked(true)} />
+        <RoundBtn icon="settings-outline" label="Einstellungen" onPress={() => setSheet('settings')} />
+      </View>
+      {rec.interval && w.interval && (
+        <View style={{ position: 'absolute', left: 66, right: 66, top }}>
+          <IntervalBanner iv={rec.interval} steps={w.interval.steps} />
+        </View>
       )}
 
-      {sensors.status !== 'connected' && <SensorCard compact />}
-      <Button title="Training verwerfen" icon="trash-outline" variant="ghost" small onPress={onDiscard} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }} onLayout={(e) => setBottomH(e.nativeEvent.layout.height)} pointerEvents="box-none">
+        <View style={{ marginHorizontal: 10, marginBottom: 10 }}>
+          <StatCard
+            v={v}
+            title={title}
+            titleColor={titleColor}
+            paused={paused}
+            pausedText={w.autoPaused ? 'Auto-Pause' : 'Pausiert'}
+            onExpand={() => setExpanded(true)}
+          />
+        </View>
+        <View style={{ backgroundColor: K.sheet, borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingHorizontal: 16, paddingTop: 9, paddingBottom: insets.bottom + 12, gap: 10 }}>
+          <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#48484A' }} />
+          {controls}
+        </View>
+      </View>
 
-    </>
+      {expanded && (
+        <ExpandedStats v={v} onCollapse={() => setExpanded(false)} onLock={() => setLocked(true)}>
+          {controls}
+        </ExpandedStats>
+      )}
+
+      <LayersSheet open={sheet === 'layers'} onClose={() => setSheet(null)} here={w.track.length ? w.track[w.track.length - 1] : undefined} />
+      <SettingsSheet open={sheet === 'settings'} onClose={() => setSheet(null)} onSensor={() => setSheet('sensor')} hasRoute={!!route} />
+      <SensorSheet open={sheet === 'sensor'} onClose={() => setSheet(null)} />
+    </View>
   );
 }
 
-/** Zeit des letzten vollen Kilometers */
-function lapText(w: Workout, dist: number, pace: boolean) {
-  const km = Math.floor(dist / 1000);
-  if (km < 1 || w.track.length < 2) return '–';
-  const cum = cumulativeDistance(w.track); // einmal pro Strecke gerechnet, nicht jede Sekunde
-  const at = (m: number) => w.track[Math.max(0, cum.findIndex((c) => c >= m))]?.t ?? 0;
-  const s = at(km * 1000) - at((km - 1) * 1000);
-  return pace ? formatPace(s) : fmt(3600 / Math.max(1, s));
-}
+/** „Aktivität speichern“ nach „Fertig“ (wie Strava): Titel, Notiz, Karte; speichern oder verwerfen */
+function SaveScreen({ w, onContinue, onDiscard }: { w: Workout; onContinue: () => void; onDiscard: () => void }) {
+  const rec = useRecorder();
+  const { update } = useStore();
+  const insets = useSafeAreaInsets();
+  const [name, setName] = useState(w.name);
+  const [note, setNote] = useState(w.note ?? '');
+  const sport = SPORTS[w.type];
 
-function Big({ value, label, color }: { value: string; label: string; color?: string }) {
+  const save = () => {
+    update((d) => ({ ...d, workouts: d.workouts.map((x) => (x.id === w.id ? { ...x, name: name.trim() || w.name, note: note.trim() || undefined } : x)) }));
+    const id = rec.finish();
+    if (id) router.replace(`/workout/${id}`);
+  };
+
+  const input = { backgroundColor: K.card, borderWidth: 1, borderColor: K.line, borderRadius: 10, color: K.text, paddingHorizontal: 12, paddingVertical: 12, fontSize: 15 };
   return (
-    <View
-      style={[
-        styles.card,
-        { flexBasis: '47%', flexGrow: 1, alignItems: 'center', paddingVertical: 12, gap: 2 },
-        color ? { borderColor: color, borderWidth: 2 } : null,
-      ]}
-    >
-      <Text style={{ fontSize: 34, fontWeight: '800', color: color ?? colors.text, fontVariant: ['tabular-nums'] }}>{value}</Text>
-      <Text style={styles.tileLabel}>{label}</Text>
+    <View style={{ flex: 1, backgroundColor: K.bg }}>
+      <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: insets.top + 10, paddingHorizontal: 14, paddingBottom: 10 }}>
+        <Pressable onPress={onContinue} accessibilityRole="button" style={{ backgroundColor: K.raised, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>
+          <Text style={{ color: K.text, fontWeight: '600' }}>Fortfahren</Text>
+        </Pressable>
+        <Text style={{ color: K.text, fontSize: 17, fontWeight: '700' }}>Aktivität speichern</Text>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+        <TextInput value={name} onChangeText={setName} placeholder="Titel" placeholderTextColor={K.muted} style={input} />
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder="Wie ist es gelaufen? Schreib oder sprich ein paar Worte dazu."
+            placeholderTextColor={K.muted}
+            multiline
+            style={[input, { flex: 1, minHeight: 96, textAlignVertical: 'top' }]}
+          />
+          <MicButton value={note} onChange={setNote} />
+        </View>
+        <View style={[input, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+          <MaterialCommunityIcons name={sport.icon} size={20} color={K.text} />
+          <Text style={{ color: K.text, fontSize: 15, flex: 1 }}>{sport.label}</Text>
+          <Text style={{ color: K.muted }}>{formatKm(rec.distance)} km · {formatDuration(rec.elapsed)}</Text>
+        </View>
+        {w.track.length > 1 && <MapTrack track={w.track} height={180} color={K.orange} radius={12} bare />}
+        <Pill title="Aktivität verwerfen" onPress={onDiscard} outline />
+      </ScrollView>
+      <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: insets.bottom + 14, borderTopWidth: 1, borderTopColor: K.line }}>
+        <Pill title="Aktivität speichern" onPress={save} light />
+      </View>
     </View>
   );
 }
@@ -292,71 +244,5 @@ function LockVal({ v, l, color }: { v: string; l: string; color?: string }) {
       <Text style={{ fontSize: 32, fontWeight: '700', color: color ?? '#9CA0A8', fontVariant: ['tabular-nums'] }}>{v}</Text>
       <Text style={{ color: '#6B7080', fontSize: 13 }}>{l}</Text>
     </View>
-  );
-}
-
-/** Schalter: Auto-Pause, Kilometer-Ansage, Pulszonen-Hinweis und Zielzone. */
-export const FIELDS: Record<string, string> = {
-  time: 'Zeit',
-  dist: 'Distanz',
-  pace: 'Tempo jetzt',
-  avg: 'Ø Tempo',
-  hr: 'Puls',
-  cad: 'Schrittfrequenz',
-  lap: 'Letzter km',
-  grade: 'Steigung',
-  gap: 'GAP jetzt',
-  avggap: 'Ø GAP',
-};
-
-export function RunSettingsCard() {
-  const { data, update } = useStore();
-  const s = data.runSettings;
-  const set = (patch: Partial<RunSettings>) => update((d) => ({ ...d, runSettings: { ...d.runSettings, ...patch } }));
-  const rows: [keyof RunSettings, string, string][] = [
-    ['autoPause', 'Auto-Pause', 'Hält die Zeit an, wenn du stehst'],
-    ['kmAnnounce', 'Ansage pro Kilometer', 'Zeit, Tempo des letzten Kilometers und Puls'],
-    ['zoneAlert', 'Hinweis bei Pulszone', 'Wenn du länger über oder unter der Zielzone bist'],
-  ];
-  return (
-    <Card>
-      <Text style={styles.h2}>Einstellungen fürs Laufen</Text>
-      {rows.map(([k, label, hint]) => (
-        <View key={k} style={[styles.row, { paddingVertical: 4 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.text, { fontWeight: '600' }]}>{label}</Text>
-            <Text style={[styles.muted, { fontSize: 13 }]}>{hint}</Text>
-          </View>
-          <Switch value={!!s[k]} onValueChange={(v) => set({ [k]: v })} />
-        </View>
-      ))}
-      <View style={{ gap: 6 }}>
-        <Text style={styles.muted}>Werte in der Kartenansicht (bis zu 4)</Text>
-        <View style={[styles.row, { flexWrap: 'wrap' }]}>
-          {Object.entries(FIELDS).map(([k, f]) => {
-            const on = data.runFields.includes(k);
-            return (
-              <Chip
-                key={k}
-                label={f}
-                active={on}
-                onPress={() => update((d) => ({ ...d, runFields: on ? d.runFields.filter((x) => x !== k) : [...d.runFields, k].slice(-4) }))}
-              />
-            );
-          })}
-        </View>
-      </View>
-      {s.zoneAlert && (
-        <View style={{ gap: 6 }}>
-          <Text style={styles.muted}>Zielzone</Text>
-          <View style={[styles.row, { flexWrap: 'wrap' }]}>
-            {ZONES.map((z, i) => (
-              <Chip key={z.name} label={`${i + 1} · ${z.label}`} active={s.targetZone === i} onPress={() => set({ targetZone: i })} />
-            ))}
-          </View>
-        </View>
-      )}
-      <Text style={[styles.muted, { fontSize: 12 }]}>Ansagen kommen über den Lautsprecher oder deine Kopfhörer.</Text>
-    </Card>
   );
 }

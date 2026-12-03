@@ -68,9 +68,7 @@ export default function RecordScreen() {
     <>
       <Stack.Screen options={{ title: w.name }} />
       {sport.gps ? (
-        <Screen>
-          <RunLive w={w} onFinish={finish} onDiscard={discard} />
-        </Screen>
+        <RunLive w={w} onDiscard={discard} />
       ) : (
       <Screen>
         {/* Großer Timer */}

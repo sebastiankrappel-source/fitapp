@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, G, Polyline } from 'react-native-svg';
 
@@ -9,7 +9,7 @@ import { colors } from './ui';
 const TILE = 256;
 const esri = (s: string) => (z: number, x: number, y: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/${z}/${y}/${x}`;
 
-const LAYERS: Record<MapLayer, { label: string; url: (z: number, x: number, y: number) => string; over?: ((z: number, x: number, y: number) => string)[]; credit: string }> = {
+export const LAYERS: Record<MapLayer, { label: string; url: (z: number, x: number, y: number) => string; over?: ((z: number, x: number, y: number) => string)[]; credit: string }> = {
   karte: { label: 'Standard', url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, credit: '© OpenStreetMap' },
   luftbild: { label: 'Satellit', url: esri('World_Imagery'), credit: 'Luftbild © Esri, Maxar' },
   hybrid: {
@@ -26,6 +26,14 @@ function project(lat: number, lon: number, z: number) {
   const r = (lat * Math.PI) / 180;
   return { x: ((lon + 180) / 360) * n, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n };
 }
+/** Kleines Vorschaubild einer Kartenart rund um einen Ort (für die Auswahl „Kartentypen“) */
+export function layerPreview(k: MapLayer, p?: LL) {
+  const z = 14;
+  const q = project(p?.lat ?? 51.16, p?.lon ?? 10.45, z);
+  const x = Math.floor(q.x / TILE), y = Math.floor(q.y / TILE);
+  return [LAYERS[k].url(z, x, y), ...(LAYERS[k].over ?? []).map((u) => u(z, x, y))];
+}
+
 /** Pixel → Längen-/Breitengrad */
 function unproject(x: number, y: number, z: number) {
   const n = TILE * 2 ** z;
@@ -42,6 +50,7 @@ type LL = { lat: number; lon: number };
  */
 export const MapTrack = memo(function MapTrack({
   track, height = 200, color = colors.primary, here, live, marker, others, onExpand, interactive, onTap, progress, plan, extra, radius = 16, heatColor,
+  bare, follow, centerY, zoomDelta, resetKey, creditTop = 4,
 }: {
   track: TrackPoint[];
   height?: number;
@@ -67,6 +76,18 @@ export const MapTrack = memo(function MapTrack({
   extra?: LL[];
   radius?: number;
   heatColor?: string;
+  /** Ohne eigene Knöpfe (Kartenart, Zoom) – die Laufansicht hat eigene, schwebende Knöpfe */
+  bare?: boolean;
+  /** Der aktuellen Position folgen (wie Strava), statt die ganze Strecke einzupassen */
+  follow?: boolean;
+  /** Wo die Position senkrecht liegen soll (Pixel von oben), z. B. über der Werte-Karte */
+  centerY?: number;
+  /** Zoom von außen gesteuert (+1 = näher) */
+  zoomDelta?: number;
+  /** Ändert sich der Wert, springt die Karte zurück zur Position */
+  resetKey?: number;
+  /** Abstand des Kartennachweises von oben (nur bei bare) */
+  creditTop?: number;
 }) {
   const [width, setWidth] = useState(0);
   const [dz, setDz] = useState(0);
@@ -119,6 +140,14 @@ export const MapTrack = memo(function MapTrack({
   ).current;
   const interactiveRef = useRef(interactive);
   interactiveRef.current = interactive;
+  useEffect(() => {
+    if (resetKey === undefined) return;
+    drag.current.x = 0;
+    drag.current.y = 0;
+    setPan({ x: 0, y: 0 });
+  }, [resetKey]);
+  const zd = zoomDelta ?? dz;
+  const followAt = follow && own.length ? own[own.length - 1] : null;
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
 
@@ -134,12 +163,12 @@ export const MapTrack = memo(function MapTrack({
       const b = project(minLat, maxLon, z0);
       if (b.x - a.x <= width - 2 * pad && b.y - a.y <= height - 2 * pad) break;
     }
-    if (box?.n === 1) z0 = 16;
+    if (box?.n === 1 || followAt) z0 = 16;
     if (!box) z0 = 5;
-    const z = Math.max(2, Math.min(19, z0 + dz));
-    const c0 = project((minLat + maxLat) / 2, (minLon + maxLon) / 2, z);
+    const z = Math.max(2, Math.min(19, z0 + zd));
+    const c0 = followAt ? project(followAt.lat, followAt.lon, z) : project((minLat + maxLat) / 2, (minLon + maxLon) / 2, z);
     const ox = c0.x - width / 2;
-    const oy = c0.y - height / 2;
+    const oy = c0.y - (centerY ?? height / 2);
     const toPx = (p: LL) => {
       const q = project(p.lat, p.lon, z);
       return { x: q.x - ox, y: q.y - oy };
@@ -162,7 +191,7 @@ export const MapTrack = memo(function MapTrack({
       return out;
     };
     return { z, ox, oy, toPx, lines, otherLines: (others ?? []).flatMap((tr) => lines(tr, 2)) };
-  }, [width, height, box, dz, others]);
+  }, [width, height, box, zd, others, followAt?.lat, followAt?.lon, centerY]); // eslint-disable-line react-hooks/exhaustive-deps
   const ownLines = useMemo(() => (geo ? geo.lines(own) : []), [geo, own]);
   const planLine = useMemo(() => (geo && plan && plan.length > 1 ? geo.lines(plan)[0] : null), [geo, plan]);
   const extraLine = useMemo(() => (geo && extra && extra.length > 1 ? geo.lines(extra)[0] : null), [geo, extra]);
@@ -250,11 +279,11 @@ export const MapTrack = memo(function MapTrack({
         {content}
       </View>
       {!pts.length && !onTap && (
-        <Text pointerEvents="none" style={{ position: 'absolute', top: height / 2 - 10, width: '100%', textAlign: 'center', color: '#5B6070' }}>
+        <Text pointerEvents="none" style={{ position: 'absolute', top: (centerY ?? height / 2) - 10, width: '100%', textAlign: 'center', color: '#5B6070' }}>
           Warte auf GPS …
         </Text>
       )}
-      <View style={{ position: 'absolute', left: 8, top: 8, flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, padding: 3 }}>
+      {!bare && <View style={{ position: 'absolute', left: 8, top: 8, flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, padding: 3 }}>
         {(Object.keys(LAYERS) as MapLayer[]).map((k) => {
           const on = (data.mapLayer ?? 'karte') === k;
           return (
@@ -269,8 +298,8 @@ export const MapTrack = memo(function MapTrack({
             </Pressable>
           );
         })}
-      </View>
-      <View style={{ position: 'absolute', right: 8, top: 8, gap: 8 }}>
+      </View>}
+      {!bare && <View style={{ position: 'absolute', right: 8, top: 8, gap: 8 }}>
         {onExpand && (
           <Pressable onPress={onExpand} style={btn} accessibilityLabel="Karte vergrößern">
             <Ionicons name="expand" size={18} color="#222" />
@@ -283,8 +312,8 @@ export const MapTrack = memo(function MapTrack({
             <Pressable onPress={() => { setDz(0); setPan({ x: 0, y: 0 }); drag.current.x = 0; drag.current.y = 0; }} style={btn} accessibilityLabel="Zentrieren"><Ionicons name="locate" size={18} color="#222" /></Pressable>
           </>
         )}
-      </View>
-      <Text pointerEvents="none" style={{ position: 'absolute', right: 6, bottom: 4, fontSize: 10, color: '#333', backgroundColor: 'rgba(255,255,255,0.7)', paddingHorizontal: 4, borderRadius: 4 }}>
+      </View>}
+      <Text pointerEvents="none" style={{ position: 'absolute', ...(bare ? { left: 6, top: creditTop } : { right: 6, bottom: 4 }), fontSize: 10, color: '#333', backgroundColor: 'rgba(255,255,255,0.7)', paddingHorizontal: 4, borderRadius: 4 }}>
         {layer.credit}
       </Text>
     </View>

@@ -221,8 +221,10 @@ export type AppData = {
   yearGoalKm: number;
   /** Geräte im eigenen Studio (leer = alle) */
   equipment: string[];
-  /** Werte unten in der Laufansicht */
+  /** Werte unten in der Laufansicht (alt, wird nicht mehr angezeigt) */
   runFields: string[];
+  /** Mittlerer Wert der Laufansicht (wie Strava): lap | avg | now | gap */
+  runMid?: string;
   /** Schlüssel für Google Gemini (nur auf dem Gerät gespeichert) */
   geminiKey?: string;
   /** Geplante Einheiten im Trainingskalender */
