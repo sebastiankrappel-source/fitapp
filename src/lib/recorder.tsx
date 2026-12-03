@@ -2,6 +2,7 @@
 // Die Messwerte werden gesammelt und alle 5 Sekunden im Speicher abgelegt,
 // damit nichts verloren geht, wenn die App zwischendurch geschlossen wird.
 
+import { distanceToLine, LL, toLL } from './geo';
 import { router } from 'expo-router';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
@@ -37,7 +38,7 @@ type Recorder = {
   discard: () => void;
 };
 
-export type StartOptions = { replace?: boolean; interval?: { name: string; steps: IntervalStep[] }; shoeId?: string };
+export type StartOptions = { replace?: boolean; interval?: { name: string; steps: IntervalStep[] }; shoeId?: string; routeId?: string };
 export type IntervalLive = {
   idx: number;
   step: IntervalStep | null;
@@ -80,6 +81,8 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const [gpsAcc, setGpsAcc] = useState<number | null>(null);
   const [cadence, setCadence] = useState<number | null>(null);
   const [interval, setInterval_] = useState<IntervalLive | null>(null);
+  const routeRef = useRef<LL[] | null>(null);
+  const offRoute = useRef({ off: false, count: 0 });
   const ivAnnounced = useRef<{ start: number; warn: number }>({ start: -1, warn: -1 });
 
   const changeActive = useCallback(
@@ -127,6 +130,22 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       setSpeed(w.pausedAt ? 0 : recentSpeed(fullTrack));
       if (!w.pausedAt && SPORTS[w.type].gps) coach(w, fullTrack, dist, seconds);
       if (w.interval) intervalTick(w, dist, seconds);
+      if (w.routeId && !routeRef.current) {
+        const r0 = dataRef.current.routes.find((r) => r.id === w.routeId);
+        if (r0) routeRef.current = r0.points.map(toLL);
+      }
+      if (!w.pausedAt && routeRef.current && fullTrack.length) {
+        const off = distanceToLine(fullTrack[fullTrack.length - 1], routeRef.current) > 50;
+        const r = offRoute.current;
+        if (off && !r.off && ++r.count >= 3) {
+          r.off = true;
+          speak('Achtung, du bist von der Route abgekommen.');
+        } else if (!off) {
+          if (r.off) speak('Wieder auf der Route.');
+          r.off = false;
+          r.count = 0;
+        }
+      }
       else setInterval_(null);
       if (++tick % 5 === 0) flush();
     }, 1000);
@@ -315,6 +334,10 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     const w = createWorkout(data.workouts, type, plan);
     if (sensors.status === 'connected') w.hrDevice = sensors.deviceName;
     if (opts?.interval) w.interval = opts.interval;
+    const route = opts?.routeId ? data.routes.find((r) => r.id === opts.routeId) : undefined;
+    routeRef.current = route ? route.points.map(toLL) : null;
+    offRoute.current = { off: false, count: 0 };
+    if (route) w.routeId = route.id;
     if (SPORTS[type].pace && SPORTS[type].gps) w.shoeId = opts?.shoeId ?? data.defaultShoe;
     ivAnnounced.current = { start: -1, warn: -1 };
     setInterval_(null);

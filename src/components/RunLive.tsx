@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { toLL } from '@/lib/geo';
 
 import { effectiveProfile, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
 import { fmt, formatDuration, formatKm, formatPace } from '@/lib/format';
@@ -22,6 +23,9 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
   const { data } = useStore();
   const [locked, setLocked] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [view, setView] = useState<'karte' | 'zahlen'>('karte');
+  const { height } = useWindowDimensions();
+  const route = w.routeId ? data.routes.find((r) => r.id === w.routeId) : undefined;
 
   const sport = SPORTS[w.type];
   const paused = !!w.pausedAt;
@@ -50,6 +54,9 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
           {sensors.status === 'connected' ? ' · Pulsgurt' : ''}
           {rec.cadence ? ` · ${rec.cadence} Schritte/min` : ''}
         </Text>
+        <Pressable onPress={() => setView(view === 'karte' ? 'zahlen' : 'karte')} hitSlop={8} accessibilityLabel="Ansicht wechseln" style={{ marginRight: 14 }}>
+          <Ionicons name={view === 'karte' ? 'speedometer-outline' : 'map-outline'} size={24} color={colors.text} />
+        </Pressable>
         <Pressable onPress={() => setShowSettings(!showSettings)} hitSlop={8} accessibilityLabel="Einstellungen fürs Laufen">
           <Ionicons name="settings-outline" size={24} color={colors.text} />
         </Pressable>
@@ -58,6 +65,53 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
       {showSettings && <RunSettingsCard />}
 
       {rec.interval && w.interval && <IntervalBanner iv={rec.interval} steps={w.interval.steps} />}
+
+      {view === 'karte' ? (
+        <>
+          <View style={{ marginHorizontal: -16 }}>
+            <MapTrack track={w.track} height={Math.max(260, height - 420)} color={sport.color} live radius={0} plan={route?.points.map(toLL)} />
+            <View style={{ flexDirection: 'row', height: 6 }}>
+              {ZONES.map((z, i) => <View key={z.name} style={{ flex: 1, backgroundColor: z.color, opacity: i === zi ? 1 : 0.25 }} />)}
+            </View>
+          </View>
+          {paused && (
+            <Text style={{ textAlign: 'center', fontSize: 13, fontWeight: '700', color: colors.danger }}>
+              {w.autoPaused ? 'AUTO-PAUSE · läuft beim Loslaufen weiter' : 'PAUSIERT'}
+            </Text>
+          )}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
+            {(data.runFields.length ? data.runFields : ['time', 'dist', 'pace', 'hr']).slice(0, 4).map((k) => {
+              const v =
+                k === 'time' ? formatDuration(rec.elapsed)
+                : k === 'dist' ? formatKm(rec.distance)
+                : k === 'pace' ? speedNow
+                : k === 'avg' ? speedAvg
+                : k === 'hr' ? (bpm ? String(bpm) : '–')
+                : k === 'cad' ? (rec.cadence ? String(rec.cadence) : '–')
+                : lapText(w, rec.distance, sport.pace);
+              const l = k === 'dist' ? 'km' : k === 'pace' || k === 'avg' ? `${FIELDS[k]} ${unit}` : FIELDS[k];
+              return (
+                <View key={k} style={{ width: '50%', alignItems: 'center' }}>
+                  <Text style={{ fontSize: 34, fontWeight: '800', color: k === 'hr' && zone ? zone.color : colors.text, fontVariant: ['tabular-nums'] }}>{v}</Text>
+                  <Text style={[styles.muted, { fontSize: 12 }]}>{l}</Text>
+                </View>
+              );
+            })}
+          </View>
+          <View style={styles.row}>
+            {paused ? (
+              <Button title="Weiter" icon="play" onPress={rec.resume} style={{ flex: 1 }} />
+            ) : (
+              <Button title="Pause" icon="pause" variant="secondary" onPress={rec.pause} style={{ flex: 1 }} />
+            )}
+            <Button title="Beenden" icon="stop" onPress={onFinish} style={{ flex: 1, backgroundColor: colors.danger }} />
+            <Pressable onPress={() => setLocked(true)} accessibilityLabel="Sperren" style={{ width: 50, height: 50, borderRadius: 14, backgroundColor: '#14161C', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="lock-closed" size={20} color="#fff" />
+            </Pressable>
+          </View>
+        </>
+      ) : (
+        <>
 
       <View style={{ alignItems: 'center' }}>
         <Text style={{ fontSize: 13, fontWeight: '700', color: paused ? colors.danger : colors.muted }}>
@@ -102,7 +156,7 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
         </Card>
       )}
 
-      <MapTrack track={w.track} height={170} color={sport.color} live />
+      <MapTrack track={w.track} height={170} color={sport.color} live plan={route?.points.map(toLL)} />
 
       <View style={styles.row}>
         {paused ? (
@@ -113,6 +167,9 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
         <Button title="Sperren" icon="lock-closed" onPress={() => setLocked(true)} style={{ flex: 1, backgroundColor: '#14161C' }} />
       </View>
       <Button title="Beenden" icon="stop" onPress={onFinish} style={{ backgroundColor: colors.danger }} />
+
+        </>
+      )}
 
       {sensors.status !== 'connected' && <SensorCard compact />}
       <Button title="Training verwerfen" icon="trash-outline" variant="ghost" small onPress={onDiscard} />
@@ -131,6 +188,21 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
       )}
     </>
   );
+}
+
+/** Zeit des letzten vollen Kilometers */
+function lapText(w: Workout, dist: number, pace: boolean) {
+  const km = Math.floor(dist / 1000);
+  if (km < 1 || w.track.length < 2) return '–';
+  const cum: number[] = [0];
+  for (let i = 1; i < w.track.length; i++) {
+    const a = w.track[i - 1], b = w.track[i];
+    const dy = (b.lat - a.lat) * 111320, dx = (b.lon - a.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180);
+    cum.push(cum[i - 1] + Math.hypot(dx, dy));
+  }
+  const at = (m: number) => w.track[Math.max(0, cum.findIndex((c) => c >= m))]?.t ?? 0;
+  const s = at(km * 1000) - at((km - 1) * 1000);
+  return pace ? formatPace(s) : fmt(3600 / Math.max(1, s));
 }
 
 function Big({ value, label, color }: { value: string; label: string; color?: string }) {
@@ -200,6 +272,16 @@ function LockVal({ v, l, color }: { v: string; l: string; color?: string }) {
 }
 
 /** Schalter: Auto-Pause, Kilometer-Ansage, Pulszonen-Hinweis und Zielzone. */
+export const FIELDS: Record<string, string> = {
+  time: 'Zeit',
+  dist: 'Distanz',
+  pace: 'Tempo jetzt',
+  avg: 'Ø Tempo',
+  hr: 'Puls',
+  cad: 'Schrittfrequenz',
+  lap: 'Letzter km',
+};
+
 export function RunSettingsCard() {
   const { data, update } = useStore();
   const s = data.runSettings;
@@ -221,6 +303,22 @@ export function RunSettingsCard() {
           <Switch value={!!s[k]} onValueChange={(v) => set({ [k]: v })} />
         </View>
       ))}
+      <View style={{ gap: 6 }}>
+        <Text style={styles.muted}>Werte in der Kartenansicht (bis zu 4)</Text>
+        <View style={[styles.row, { flexWrap: 'wrap' }]}>
+          {Object.entries(FIELDS).map(([k, f]) => {
+            const on = data.runFields.includes(k);
+            return (
+              <Chip
+                key={k}
+                label={f}
+                active={on}
+                onPress={() => update((d) => ({ ...d, runFields: on ? d.runFields.filter((x) => x !== k) : [...d.runFields, k].slice(-4) }))}
+              />
+            );
+          })}
+        </View>
+      </View>
       {s.zoneAlert && (
         <View style={{ gap: 6 }}>
           <Text style={styles.muted}>Zielzone</Text>

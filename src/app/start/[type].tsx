@@ -15,15 +15,19 @@ import { SPORTS } from '@/lib/sports';
 import { requestMotionPermission } from '@/lib/cadence';
 import { PRESETS } from '@/lib/intervals';
 import { SportType, useStore } from '@/lib/store';
+import { toLL } from '@/lib/geo';
+import { fmt } from '@/lib/format';
 
 /** Vorbereitung vor dem Start: GPS abwarten, Pulsgurt verbinden, Einstellungen – dann selbst starten. */
 export default function StartScreen() {
-  const { type, iv, note } = useLocalSearchParams<{ type: SportType; iv?: string; note?: string }>();
+  const { type, iv, note, route } = useLocalSearchParams<{ type: SportType; iv?: string; note?: string; route?: string }>();
   const { data } = useStore();
   const preset = PRESETS.find((p) => p.id === iv);
   const [program, setProgram] = useState<ChosenProgram>(preset ? { name: preset.name, steps: preset.steps } : null);
   const shoes = data.shoes.filter((x) => !x.retired);
   const [shoeId, setShoeId] = useState<string | undefined>(data.defaultShoe);
+  const [routeId, setRouteId] = useState<string | undefined>(route);
+  const chosen = data.routes.find((r) => r.id === routeId);
   const sport = SPORTS[type as SportType];
   const rec = useRecorder();
   const sensors = useSensors();
@@ -40,7 +44,7 @@ export default function StartScreen() {
   const label = gpsLabel(gps.state, gps.fix?.acc);
   const toneColor = label.tone === 'ok' ? colors.success : label.tone === 'warn' ? colors.muted : colors.danger;
 
-  const go = () => rec.start(type as SportType, undefined, { replace: true, interval: program ?? undefined, shoeId });
+  const go = () => rec.start(type as SportType, undefined, { replace: true, interval: program ?? undefined, shoeId, routeId });
   const start = () => {
     // iPhone fragt beim ersten Mal nach dem Bewegungssensor (für die Schrittfrequenz)
     if (sport.pace) void requestMotionPermission();
@@ -61,7 +65,7 @@ export default function StartScreen() {
       <Screen>
         {sport.gps && (
           <>
-            <MapTrack track={[]} here={gps.fix ?? undefined} height={260} color={sport.color} live />
+            <MapTrack track={[]} here={gps.fix ?? undefined} height={260} color={sport.color} live plan={chosen?.points.map(toLL)} />
             <Text style={{ fontSize: 14, fontWeight: '600', color: toneColor }}>● {label.text}</Text>
           </>
         )}
@@ -89,6 +93,17 @@ export default function StartScreen() {
                 <Chip key={x.id} label={x.name} active={shoeId === x.id} onPress={() => setShoeId(shoeId === x.id ? undefined : x.id)} />
               ))}
             </View>
+          </Card>
+        )}
+        {sport.gps && data.routes.length > 0 && (
+          <Card>
+            <Text style={styles.h2}>Route folgen</Text>
+            <View style={[styles.row, { flexWrap: 'wrap' }]}>
+              {data.routes.map((r) => (
+                <Chip key={r.id} label={`${r.name} · ${fmt(Math.round(r.dist / 100) / 10)} km`} active={routeId === r.id} onPress={() => setRouteId(routeId === r.id ? undefined : r.id)} />
+              ))}
+            </View>
+            {chosen && <Text style={[styles.muted, { fontSize: 12 }]}>Die Route ist auf der Karte gestrichelt. Weichst du mehr als 50 m ab, sagt die App Bescheid.</Text>}
           </Card>
         )}
         {sport.gps && <RunSettingsCard />}

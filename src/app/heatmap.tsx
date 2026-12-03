@@ -48,7 +48,7 @@ export default function HeatmapScreen() {
         <EmptyState icon="map-outline" text="Noch keine Strecken. Nach deinen ersten Läufen siehst du hier alle Wege auf einer Karte." />
       ) : (
         <Card>
-          <MapTrack track={[]} others={list.map((w) => w.track)} color={color} height={460} />
+          <MapTrack track={[]} others={list.map((w) => w.track)} color={color} height={460} interactive />
           <Text style={styles.muted}>
             {list.length} Trainings · {fmt(km)} km. Je kräftiger die Farbe, desto öfter warst du dort.
           </Text>

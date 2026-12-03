@@ -57,6 +57,13 @@ export default function RootLayout() {
               <Stack.Screen name="diary-questions" options={{ title: 'Fragen auswählen' }} />
               <Stack.Screen name="add" options={{ title: 'Eintragen', presentation: 'modal' }} />
               <Stack.Screen name="workout-add" options={{ title: 'Training nachtragen' }} />
+              <Stack.Screen name="map/[id]" options={{ title: 'Karte' }} />
+              <Stack.Screen name="routes" options={{ title: 'Routen und Segmente' }} />
+              <Stack.Screen name="generator" options={{ title: 'Workout-Generator' }} />
+              <Stack.Screen name="body" options={{ title: 'Gewicht und Maße' }} />
+              <Stack.Screen name="cycle" options={{ title: 'Zyklus' }} />
+              <Stack.Screen name="ai-key" options={{ title: 'KI (Gemini)' }} />
+              <Stack.Screen name="food-add" options={{ title: 'Essen hinzufügen' }} />
             </Stack>
           </ThemeProvider>
         </RecorderProvider>

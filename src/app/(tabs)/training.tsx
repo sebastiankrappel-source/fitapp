@@ -124,6 +124,23 @@ export default function TrainingScreen() {
         </Pressable>
       </View>
 
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Pressable style={{ flex: 1 }} onPress={() => router.push('/routes')}>
+          <Card style={{ padding: 12, gap: 6 }}>
+            <Ionicons name="git-branch-outline" size={22} color={colors.primary} />
+            <Text style={[styles.text, { fontWeight: '700' }]}>Routen und Segmente</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Planen, folgen, eigene Bestenliste</Text>
+          </Card>
+        </Pressable>
+        <Pressable style={{ flex: 1 }} onPress={() => router.push('/heatmap')}>
+          <Card style={{ padding: 12, gap: 6 }}>
+            <Ionicons name="flame-outline" size={22} color={colors.primary} />
+            <Text style={[styles.text, { fontWeight: '700' }]}>Meine Heatmap</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Alle deine Wege auf einer Karte</Text>
+          </Card>
+        </Pressable>
+      </View>
+
       <SectionTitle right={<Button title={allSports ? 'Weniger' : 'Alle Sportarten'} variant="ghost" small onPress={() => setAllSports(!allSports)} />}>Weitere Sportarten</SectionTitle>
       {!allSports && (
         <View style={styles.tileGrid}>

@@ -1,8 +1,8 @@
 // Bausteine für Startseite und Detailseiten: Kreise, Wertezeilen, Wochenbalken, Tage blättern.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { ReactNode, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ReactNode, useRef, useState } from 'react';
+import { PanResponder, Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { addDays, dateKey, parseKey } from '@/lib/format';
@@ -182,3 +182,30 @@ export function ShowMore<T>({ items, first = 6, render }: { items: T[]; first?: 
 }
 
 export const goTrend = (id: string, date?: string) => router.push(`/trend/${id}${date ? `?date=${date}` : ''}`);
+
+/** Schieberegler 0–1 zum Ziehen (Wiedergabe, Zuschneiden) */
+export function Scrubber({ value, onChange, color = colors.primary, from }: { value: number; onChange: (v: number) => void; color?: string; from?: number }) {
+  const w = useRef(0);
+  const x0 = useRef(0);
+  const cb = useRef(onChange);
+  cb.current = onChange;
+  const pr = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (e) => {
+        x0.current = e.nativeEvent.locationX;
+        if (w.current) cb.current(Math.max(0, Math.min(1, x0.current / w.current)));
+      },
+      onPanResponderMove: (_, g) => w.current && cb.current(Math.max(0, Math.min(1, (x0.current + g.dx) / w.current))),
+    }),
+  ).current;
+  return (
+    <View onLayout={(e) => (w.current = e.nativeEvent.layout.width)} style={{ height: 32, justifyContent: 'center' }} {...pr.panHandlers}>
+      <View pointerEvents="none" style={{ height: 6, borderRadius: 3, backgroundColor: colors.border }}>
+        <View style={{ position: 'absolute', left: `${(from ?? 0) * 100}%`, width: `${Math.max(0, value - (from ?? 0)) * 100}%`, height: 6, borderRadius: 3, backgroundColor: color }} />
+      </View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: `${value * 100}%`, marginLeft: -11, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', borderWidth: 3, borderColor: color }} />
+    </View>
+  );
+}

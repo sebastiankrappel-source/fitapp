@@ -132,7 +132,7 @@ export type RunSettings = {
   targetZone: number;
 };
 
-export type MapLayer = 'karte' | 'luftbild';
+export type MapLayer = 'karte' | 'luftbild' | 'hybrid';
 
 /** Wochenziele: Trainings gesamt, davon Krafttrainings, Outdoor-Kilometer, aktive Minuten */
 export type WeekGoals = { workouts: number; strength: number; km: number; minutes: number };
