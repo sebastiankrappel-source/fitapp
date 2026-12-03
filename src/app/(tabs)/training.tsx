@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/ExerciseDemo';
@@ -24,6 +25,10 @@ export default function TrainingScreen() {
   const { data, update } = useStore();
   const rec = useRecorder();
   const done = finishedWorkouts(data.workouts);
+  const [allSports, setAllSports] = useState(false);
+  // oft genutzte Sportarten zuerst, der Rest über „Alle Sportarten“
+  const usedCount = (t: SportType) => done.filter((w) => w.type === t).length;
+  const quick = [...MORE_SPORTS].sort((a, b) => usedCount(b) - usedCount(a)).slice(0, 6);
 
   // Erst die Vorbereitung (GPS, Pulsgurt, Einstellungen), gestartet wird dort mit „Start“
   const startSport = (type: SportType) => {
@@ -102,8 +107,40 @@ export default function TrainingScreen() {
         }}
       />
 
-      <SectionTitle>Weitere Sportarten</SectionTitle>
-      {CATEGORIES.map((c) => (
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Pressable style={{ flex: 1 }} onPress={() => router.push('/exercises')}>
+          <Card style={{ padding: 12, gap: 6 }}>
+            <Ionicons name="body-outline" size={22} color={colors.primary} />
+            <Text style={[styles.text, { fontWeight: '700' }]}>Übungen</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Bibliothek mit Ausführung und Muskeln</Text>
+          </Card>
+        </Pressable>
+        <Pressable style={{ flex: 1 }} onPress={() => router.push('/generator')}>
+          <Card style={{ padding: 12, gap: 6 }}>
+            <Ionicons name="sparkles-outline" size={22} color={colors.primary} />
+            <Text style={[styles.text, { fontWeight: '700' }]}>Workout-Generator</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Ziel, Dauer, Geräte wählen</Text>
+          </Card>
+        </Pressable>
+      </View>
+
+      <SectionTitle right={<Button title={allSports ? 'Weniger' : 'Alle Sportarten'} variant="ghost" small onPress={() => setAllSports(!allSports)} />}>Weitere Sportarten</SectionTitle>
+      {!allSports && (
+        <View style={styles.tileGrid}>
+          {quick.map((type) => (
+            <Pressable
+              key={type}
+              onPress={() => startSport(type)}
+              style={({ pressed }) => [styles.tile, { alignItems: 'center', gap: 6, paddingVertical: 14, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <SportIcon type={type} size={20} />
+              <Text style={[styles.text, { fontWeight: '600', fontSize: 14, textAlign: 'center' }]}>{SPORTS[type].label}</Text>
+              <Text style={[styles.tileLabel, { color: SPORTS[type].gps ? colors.primaryText : colors.muted }]}>{SPORTS[type].gps ? 'Outdoor · GPS' : 'Indoor'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {allSports && CATEGORIES.map((c) => (
         <View key={c.key} style={{ gap: 8 }}>
           <Text style={[styles.muted, { fontWeight: '700', fontSize: 13 }]}>{c.label.toUpperCase()}</Text>
           <View style={styles.tileGrid}>

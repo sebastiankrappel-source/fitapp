@@ -15,7 +15,7 @@ export type SportType =
   | 'tennis' | 'badminton' | 'squash' | 'tabletennis' | 'soccer' | 'basketball' | 'volleyball' | 'handball';
 
 /** warmup = Aufwärmsatz (zählt nicht für Bestwerte, Volumen und Verlauf) */
-export type WorkoutSet = { id: string; reps: number; weight: number; done: boolean; warmup?: boolean };
+export type WorkoutSet = { id: string; reps: number; weight: number; done: boolean; warmup?: boolean; /** Anstrengung 1–10 */ rpe?: number };
 /** linkNext = mit der nächsten Übung als Supersatz verbunden (keine Pause dazwischen) */
 export type WorkoutExercise = { id: string; name: string; sets: WorkoutSet[]; linkNext?: boolean };
 
@@ -56,6 +56,12 @@ export type Workout = {
   interval?: { name: string; steps: IntervalStep[] };
   /** Abschnitte des Intervall-Programms (Start/Ende in aktiven Sekunden) */
   laps?: { label: string; kind: IntervalStep['kind']; t0: number; t1: number; d0: number; d1: number }[];
+  /** Geplante Route, der gefolgt wurde */
+  routeId?: string;
+  /** Notiz zum Training */
+  note?: string;
+  /** Von Hand eingetragene Strecke (km), wenn es keine GPS-Spur gibt */
+  manualKm?: number;
 };
 
 /** Ein Abschnitt eines Intervall-Trainings: nach Strecke (m) oder Zeit (s) */
@@ -73,6 +79,33 @@ export type RecoveryEntry = {
   /** 0–100, null solange noch keine Vergleichswerte da sind */
   score: number | null;
 };
+
+/** Eine Nacht. date = Tag des Aufwachens (YYYY-MM-DD) */
+export type SleepEntry = {
+  date: string;
+  /** Einschlafen und Aufwachen (ISO) */
+  start: string;
+  end: string;
+  /** Geschlafene Minuten (ohne Wachphasen) */
+  asleepMin: number;
+  /** Wach im Bett (Minuten), falls bekannt */
+  awakeMin?: number;
+  /** Schlafphasen in Minuten, falls eine Uhr sie gemessen hat */
+  stages?: { deep: number; rem: number; core: number };
+  source: 'health' | 'manual';
+};
+
+/** Tagebuch eines Tages (date = der Tag, um den es geht) */
+export type DiaryEntry = { answers: Record<string, boolean>; note?: string; summary?: string };
+export type DiaryQuestion = { id: string; text: string; cat: string; hint?: string };
+
+/** Startseite: Reihenfolge der Bereiche und Werte im Dashboard */
+export type HomeLayout = { sections: string[]; hidden: string[]; dashboard: string[] };
+
+export type BodyMeasure = { date: string; waist?: number; hip?: number; chest?: number; arm?: number; thigh?: number; fat?: number };
+
+export type SavedRoute = { id: string; name: string; points: [number, number][]; dist: number; up?: number; created: string };
+export type Segment = { id: string; name: string; points: [number, number][]; dist: number; type: 'run' | 'ride'; created: string };
 
 export type Shoe = { id: string; name: string; limitKm: number; startKm: number; retired?: boolean };
 
@@ -114,6 +147,9 @@ export type Meal = {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  /** Menge in Gramm, falls bekannt */
+  grams?: number;
 };
 export type Goals = { kcal: number; protein: number; carbs: number; fat: number };
 
@@ -157,6 +193,35 @@ export type AppData = {
   runPlan?: { id: string; start: string };
   /** Schon gefeierte Abzeichen */
   badgesSeen?: string[];
+  sleep: SleepEntry[];
+  /** Weckzeit "HH:MM" und Grundbedarf an Schlaf in Minuten */
+  sleepSettings: { wake: string; needMin: number };
+  diary: Record<string, DiaryEntry>;
+  /** Ausgewählte Tagebuchfragen (ids) und eigene Fragen */
+  diaryQuestions: string[];
+  customQuestions: DiaryQuestion[];
+  homeLayout: HomeLayout;
+  /** Ruhepuls und HRV (SDNN) aus Apple Health, pro Tag */
+  vitals: Record<string, { rhr?: number; hrv?: number }>;
+  bodyMeasures: BodyMeasure[];
+  /** Zyklus: Startdaten der Periode */
+  cycle: { enabled: boolean; starts: string[]; length: number };
+  routes: SavedRoute[];
+  segments: Segment[];
+  /** Jahresziel in km (0 = keins) */
+  yearGoalKm: number;
+  /** Geräte im eigenen Studio (leer = alle) */
+  equipment: string[];
+  /** Werte unten in der Laufansicht */
+  runFields: string[];
+  /** Schlüssel für Google Gemini (nur auf dem Gerät gespeichert) */
+  geminiKey?: string;
+};
+
+export const DEFAULT_HOME: HomeLayout = {
+  sections: ['werte', 'tag', 'nacht', 'tagebuch', 'dashboard', 'plan', 'woche', 'muskeln', 'essen', 'letzte'],
+  hidden: [],
+  dashboard: ['hrv', 'rhr', 'steps', 'vo2', 'weekKm'],
 };
 
 // ---------- Hilfsfunktionen ----------
@@ -198,6 +263,20 @@ const DEFAULT_DATA: AppData = {
   recovery: [],
   shoes: [],
   steps: {},
+  sleep: [],
+  sleepSettings: { wake: '06:30', needMin: 450 },
+  diary: {},
+  diaryQuestions: ['koffein', 'stress', 'draussen', 'alkohol', 'spaetessen', 'handy', 'krank', 'muskelkater'],
+  customQuestions: [],
+  homeLayout: DEFAULT_HOME,
+  vitals: {},
+  bodyMeasures: [],
+  cycle: { enabled: false, starts: [], length: 28 },
+  routes: [],
+  segments: [],
+  yearGoalKm: 0,
+  equipment: [],
+  runFields: ['time', 'dist', 'pace', 'hr'],
 };
 
 /** Ältere gespeicherte Daten auf das aktuelle Format bringen. */
@@ -217,6 +296,12 @@ export function migrate(raw: Partial<AppData> & Record<string, unknown>): AppDat
   data.recovery = data.recovery ?? [];
   data.shoes = data.shoes ?? [];
   data.steps = data.steps ?? {};
+  data.sleepSettings = { ...DEFAULT_DATA.sleepSettings, ...data.sleepSettings };
+  data.cycle = { ...DEFAULT_DATA.cycle, ...data.cycle };
+  const home = { ...DEFAULT_HOME, ...data.homeLayout };
+  // neue Bereiche, die es beim Speichern noch nicht gab, hinten anhängen
+  home.sections = [...home.sections, ...DEFAULT_HOME.sections.filter((x) => !home.sections.includes(x) && !home.hidden.includes(x))];
+  data.homeLayout = home;
   data.version = 2;
   return data;
 }

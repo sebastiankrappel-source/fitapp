@@ -1,12 +1,14 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { LineChart } from '@/components/charts';
+import { dayTitle, goTrend, InfoBox, Ring, SecLabel, ValueRow, WeekBars } from '@/components/Daily';
 import { SensorCard } from '@/components/SensorCard';
 import { Button, Card, Chip, colors, Screen, SectionTitle, styles } from '@/components/ui';
 import { effectiveProfile } from '@/lib/analysis';
 import { fitnessCurve } from '@/lib/fitness';
-import { dateKey, formatShort } from '@/lib/format';
+import { dayStrain, formatHm, metricById, metricCompare, recommendedStrain, recoveryForDay, scoreColor } from '@/lib/daily';
+import { addDays, dateKey, fmt } from '@/lib/format';
 import { baselineCount, cleanRr, recoveryLabel, recoveryScore, restingHr, rmssd } from '@/lib/recovery';
 import { useSensors } from '@/lib/sensors';
 import { RecoveryEntry, useStore } from '@/lib/store';
@@ -24,7 +26,8 @@ export default function RecoveryScreen() {
   const [error, setError] = useState<string>();
   const rr = useRef<number[]>([]);
   const today = dateKey();
-  const entry = data.recovery.find((e) => e.date === today);
+  const { date: dParam } = useLocalSearchParams<{ date?: string }>();
+  const date = dParam ?? today;
   const history = data.recovery.filter((e) => e.date !== today);
 
   useEffect(() => {
@@ -73,13 +76,13 @@ export default function RecoveryScreen() {
 
   const left = startAt === null ? 0 : Math.max(0, Math.ceil(DURATION - (Date.now() - startAt) / 1000));
   const form = fitnessCurve(data.workouts, effectiveProfile(data), 14);
-  const last14 = data.recovery.slice(-14);
+  const isToday = date === today;
 
   return (
     <Screen>
-      {entry && startAt === null && <ResultCard e={entry} history={history} form={form.form} />}
+      {startAt === null && <Overview date={date} form={form.form} />}
 
-      {startAt !== null ? (
+      {!isToday ? null : startAt !== null ? (
         <Card>
           <Text style={styles.h2}>Messung läuft</Text>
           <Text style={{ fontSize: 56, fontWeight: '800', textAlign: 'center', color: colors.text, fontVariant: ['tabular-nums'] }}>
@@ -93,7 +96,7 @@ export default function RecoveryScreen() {
         </Card>
       ) : (
         <Card>
-          <Text style={styles.h2}>{entry ? 'Neu messen' : 'Erholung messen'}</Text>
+          <Text style={styles.h2}>{data.recovery.some((e) => e.date === today) ? 'Neu messen' : 'Erholung mit dem Pulsgurt messen'}</Text>
           <Text style={styles.muted}>
             Am besten direkt nach dem Aufwachen, noch im Liegen. Gurt anlegen, verbinden, dann 2½ Minuten ruhig liegen.
           </Text>
@@ -108,53 +111,75 @@ export default function RecoveryScreen() {
           {error && <Text style={[styles.muted, { color: colors.danger }]}>{error}</Text>}
         </Card>
       )}
-      {sensors.status !== 'connected' && startAt === null && <SensorCard compact />}
+      {isToday && sensors.status !== 'connected' && startAt === null && <SensorCard compact />}
 
-      {last14.length > 1 && (
-        <>
-          <SectionTitle>Verlauf</SectionTitle>
-          <Card>
-            <Text style={styles.tileLabel}>HRV (ms)</Text>
-            <LineChart points={last14.map((e, i) => ({ x: i, y: e.hrv }))} color="#7C3AED" height={110} formatX={(i) => formatShort(last14[Math.round(i)]?.date ?? today)} />
-            <Text style={styles.tileLabel}>Ruhepuls (bpm)</Text>
-            <LineChart points={last14.map((e, i) => ({ x: i, y: e.rhr }))} color={colors.danger} height={110} formatX={(i) => formatShort(last14[Math.round(i)]?.date ?? today)} />
-          </Card>
-        </>
-      )}
-
-      <Text style={[styles.muted, { fontSize: 12 }]}>
-        So funktioniert es: Die App misst die Abstände zwischen deinen Herzschlägen. Schwanken sie stark (hohe HRV), ist dein
-        Nervensystem entspannt und erholt. Verglichen wird immer mit deinen eigenen letzten Messungen, nicht mit anderen.
-      </Text>
+      <Card>
+        <InfoBox
+          title="So funktioniert die Erholung"
+          text="Die App vergleicht deine HRV (Abstände zwischen den Herzschlägen) und deinen Ruhepuls mit deinen eigenen letzten 30 Tagen. Höhere HRV und niedrigerer Ruhepuls als sonst heißt: dein Nervensystem ist entspannt und erholt. Die Werte kommen aus der Morgenmessung mit dem Pulsgurt oder, wenn du keine machst, aus Apple Health (Profil › Apple Health importieren). Guter Schlaf hebt die Erholung etwas an."
+        />
+      </Card>
     </Screen>
   );
 }
 
-function ResultCard({ e, history, form }: { e: RecoveryEntry; history: RecoveryEntry[]; form: number }) {
-  const l = recoveryLabel(e.score);
-  const b = baselineCount(history);
+function Overview({ date, form }: { date: string; form: number }) {
+  const { data } = useStore();
+  const r = recoveryForDay(data, date);
+  const l = recoveryLabel(r?.score ?? null);
+  const rec = recommendedStrain(r?.score ?? null);
+  const rows = ['hrv', 'rhr', 'sleep'].map((id) => ({ m: metricById(id)!, c: metricCompare(metricById(id)!, data, date) }));
+  const yStrain = dayStrain(data, addDays(date, -1));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(date, i - 6)).map((d) => {
+    const s = recoveryForDay(data, d)?.score ?? null;
+    return { date: d, v: s, color: scoreColor(s), label: s !== null ? String(s) : '' };
+  });
+  const b = baselineCount(history(data, date));
   let tip = l.tip;
-  if (e.score !== null && e.score >= 67 && form < -20) tip += ' Achtung: Deine Trainingsbelastung der letzten Tage ist hoch, übertreib es trotzdem nicht.';
+  if (r?.score != null && r.score >= 67 && form < -20) tip += ' Deine Belastung der letzten Tage ist aber hoch, übertreib es trotzdem nicht.';
   return (
-    <Card>
-      <Text style={styles.h2}>Erholung heute</Text>
-      <View style={[styles.row, { alignItems: 'center', gap: 16 }]}>
-        <View
-          style={{
-            width: 96, height: 96, borderRadius: 48, borderWidth: 8, borderColor: l.color,
-            alignItems: 'center', justifyContent: 'center',
-          }}
-        >
-          <Text style={{ fontSize: 30, fontWeight: '800', color: l.color }}>{e.score ?? '–'}</Text>
-          {e.score !== null && <Text style={[styles.muted, { fontSize: 11 }]}>%</Text>}
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[styles.text, { fontWeight: '700', color: l.color }]}>{l.text}</Text>
-          <Text style={styles.text}>HRV {e.hrv} ms · Ruhepuls {e.rhr} bpm</Text>
-          {e.score === null && <Text style={styles.muted}>Messung {b.have + 1} von {b.need + 1}, danach gibt es eine Bewertung.</Text>}
-        </View>
+    <>
+      <Text style={[styles.muted, { textAlign: 'center' }]}>{dayTitle(date)}</Text>
+      <View style={{ alignItems: 'center' }}>
+        <Ring fraction={(r?.score ?? 0) / 100} color={scoreColor(r?.score ?? null)} size={170} stroke={7}>
+          <Text style={{ fontSize: 42, fontWeight: '800', color: colors.text }}>{r?.score != null ? `${r.score} %` : '–'}</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.6 }}>ERHOLUNG</Text>
+        </Ring>
       </View>
-      <Text style={styles.text}>{tip}</Text>
-    </Card>
+      {r ? (
+        <>
+          <Card style={{ paddingVertical: 2, gap: 0 }}>
+            {rows.map(({ m, c }, i) => (
+              <ValueRow key={m.id} label={m.label} value={c.now !== null ? m.show(c.now) : '–'} sub={c.avg !== null ? `Ø ${m.id === 'sleep' ? formatHm(c.avg) : Math.round(c.avg)}` : ''} onPress={() => goTrend(m.id, date)} />
+            ))}
+            <ValueRow label="Belastung am Vortag" value={fmt(yStrain)} onPress={() => goTrend('strain', addDays(date, -1))} last />
+          </Card>
+          <Text style={[styles.muted, { fontSize: 12, marginTop: -8, paddingLeft: 4 }]}>
+            Ø = dein Schnitt der letzten 30 Tage · {r.source === 'messung' ? 'gemessen mit dem Pulsgurt' : 'aus Apple Health'}
+          </Text>
+          <Card>
+            <Text style={[styles.text, { fontWeight: '700', color: l.color }]}>{l.text}</Text>
+            <Text style={[styles.text, { lineHeight: 21 }]}>{tip}</Text>
+            {r.score === null && <Text style={styles.muted}>Noch {Math.max(1, b.need - b.have)} Messung(en), dann gibt es eine Bewertung.</Text>}
+            <View style={[styles.row, { backgroundColor: colors.successSoft, padding: 10, borderRadius: 12, gap: 10 }]}>
+              <Text style={{ fontSize: 20, fontWeight: '800', color: colors.success }}>bis {rec.max}</Text>
+              <Text style={{ flex: 1, fontSize: 13, color: colors.success }}>empfohlene Belastung (von 21): {rec.text}</Text>
+            </View>
+          </Card>
+        </>
+      ) : (
+        <Card>
+          <Text style={styles.text}>{date === dateKey() ? 'Für heute gibt es noch keine Werte.' : 'Für diesen Tag gibt es keine Werte.'}</Text>
+          <Text style={styles.muted}>Miss morgens mit dem Pulsgurt (unten) oder importiere Ruhepuls und HRV aus Apple Health (Profil › Apple Health).</Text>
+        </Card>
+      )}
+      <Card>
+        <SecLabel>Letzte 7 Tage</SecLabel>
+        <WeekBars items={week} color={colors.success} />
+      </Card>
+    </>
   );
 }
+
+const history = (data: { recovery: RecoveryEntry[] }, date: string) => data.recovery.filter((e) => e.date < date);
+

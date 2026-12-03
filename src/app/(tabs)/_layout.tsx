@@ -48,11 +48,11 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Heute', tabBarIcon: icon('pulse') }} />
       <Tabs.Screen name="training" options={{ title: 'Training', tabBarIcon: icon('barbell') }} />
-      <Tabs.Screen name="exercises" options={{ title: 'Übungen', tabBarIcon: icon('body') }} />
+      <Tabs.Screen name="history" options={{ title: 'Verlauf', tabBarIcon: icon('list') }} />
       <Tabs.Screen name="stats" options={{ title: 'Fortschritt', tabBarIcon: icon('stats-chart') }} />
-      {/* Ohne eigenen Tab, aber weiter erreichbar */}
-      <Tabs.Screen name="history" options={{ title: 'Alle Trainings', href: null }} />
-      <Tabs.Screen name="nutrition" options={{ title: 'Ernährung', href: null }} />
+      <Tabs.Screen name="nutrition" options={{ title: 'Essen', tabBarIcon: icon('restaurant') }} />
+      {/* Ohne eigenen Tab, über „Training“ erreichbar */}
+      <Tabs.Screen name="exercises" options={{ title: 'Übungen', href: null }} />
       <Tabs.Screen name="plans" options={{ title: 'Workouts', href: null }} />
     </Tabs>
   );

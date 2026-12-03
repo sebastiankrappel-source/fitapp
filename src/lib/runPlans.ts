@@ -88,3 +88,13 @@ export function nextMonday() {
   const key = dateKey(m);
   return key === dateKey() ? key : addDays(key, 7);
 }
+
+/** Nächste offene Einheit des aktiven Plans in dieser Woche (oder null) */
+export function nextSession(runPlan: { id: string; start: string } | undefined, workouts: Workout[]) {
+  if (!runPlan) return null;
+  const plan = RUN_PLANS.find((p) => p.id === runPlan.id);
+  if (!plan) return null;
+  const st = planStatus(plan, runPlan.start, workouts);
+  if (st.weekIdx < 0 || st.finished) return null;
+  return st.weeks[st.weekIdx]?.sessions.find((s) => !s.done) ?? null;
+}

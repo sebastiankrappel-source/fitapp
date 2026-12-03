@@ -92,6 +92,11 @@ export function kmSplits(track: TrackPoint[], hr: HrSample[]): Split[] {
   return out;
 }
 
+/** Strecke eines Trainings in Metern: GPS-Spur oder von Hand eingetragen */
+export function distanceOf(w: Workout) {
+  return w.track.length > 1 ? trackDistance(w.track) : (w.manualKm ?? 0) * 1000;
+}
+
 // ---------- Zeit ----------
 
 /** Aktive Trainingszeit in Sekunden (ohne Pausen). */

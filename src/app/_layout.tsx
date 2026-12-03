@@ -48,7 +48,15 @@ export default function RootLayout() {
               <Stack.Screen name="heatmap" options={{ title: 'Alle Strecken' }} />
               <Stack.Screen name="runplan" options={{ title: 'Trainingsplan' }} />
               <Stack.Screen name="shoes" options={{ title: 'Laufschuhe' }} />
-              <Stack.Screen name="steps" options={{ title: 'Schritte' }} />
+              <Stack.Screen name="steps" options={{ title: 'Apple Health' }} />
+              <Stack.Screen name="sleep" options={{ title: 'Schlaf' }} />
+              <Stack.Screen name="strain" options={{ title: 'Belastung' }} />
+              <Stack.Screen name="trend/[id]" options={{ title: 'Trend' }} />
+              <Stack.Screen name="home-edit" options={{ title: 'Startseite anpassen' }} />
+              <Stack.Screen name="diary" options={{ title: 'Tagebuch' }} />
+              <Stack.Screen name="diary-questions" options={{ title: 'Fragen auswählen' }} />
+              <Stack.Screen name="add" options={{ title: 'Eintragen', presentation: 'modal' }} />
+              <Stack.Screen name="workout-add" options={{ title: 'Training nachtragen' }} />
             </Stack>
           </ThemeProvider>
         </RecorderProvider>

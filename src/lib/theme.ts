@@ -30,6 +30,12 @@ const LIGHT = {
   protein: '#E11D48',
   carbs: '#F59E0B',
   fat: '#8B5CF6',
+  sleep: '#6D5BD0',
+  sleepSoft: '#F1EFFF',
+  strain: '#1C7ED6',
+  strainSoft: '#D0EBFF',
+  warn: '#D97706',
+  warnSoft: '#FFF4E0',
 };
 
 const DARK: typeof LIGHT = {
@@ -57,6 +63,12 @@ const DARK: typeof LIGHT = {
   protein: '#FB7185',
   carbs: '#FBBF24',
   fat: '#A78BFA',
+  sleep: '#A397FF',
+  sleepSoft: '#29254A',
+  strain: '#4DABF7',
+  strainSoft: '#1B3A55',
+  warn: '#FBBF24',
+  warnSoft: '#3A2E14',
 };
 
 export type ColorName = keyof typeof LIGHT;
