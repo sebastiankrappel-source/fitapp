@@ -3,7 +3,7 @@ import { Platform, Text, View } from 'react-native';
 
 import { BarChart, Button, Card, colors, ProgressBar, Screen, SectionTitle, StatTile, styles } from '@/components/ui';
 import { addDays, dateKey, fmt, formatShort } from '@/lib/format';
-import { importStepsFromHealth, pickFile } from '@/lib/healthImport';
+import { importFromHealth, periodStarts, pickFile } from '@/lib/healthImport';
 import { useStore } from '@/lib/store';
 
 export default function StepsScreen() {
@@ -19,11 +19,35 @@ export default function StepsScreen() {
     if (!file) return;
     setBusy(0);
     try {
-      const steps = await importStepsFromHealth(file, (done, total) => setBusy(done / total));
-      const days = Object.keys(steps).length;
-      if (!days) throw new Error('In der Datei wurden keine Schritte gefunden.');
-      update((d) => ({ ...d, steps: { ...d.steps, ...steps } }));
-      setMsg(`${days} Tage mit Schritten importiert.`);
+      const r = await importFromHealth(file, (done, total) => setBusy(done / total));
+      const days = Object.keys(r.steps).length;
+      if (!days && !r.sleep.length && !Object.keys(r.vitals).length) throw new Error('In der Datei wurden keine passenden Werte gefunden.');
+      update((d) => {
+        // von Hand Eingetragenes bleibt, ältere Health-Werte werden ersetzt
+        const sleep = d.sleep.filter((x) => x.source === 'manual' || !r.sleep.some((y) => y.date === x.date));
+        for (const e of r.sleep) if (!sleep.some((x) => x.date === e.date)) sleep.push(e);
+        const vitals = { ...d.vitals };
+        for (const [k, v] of Object.entries(r.vitals)) vitals[k] = { ...vitals[k], ...v };
+        const weights = [...d.bodyWeights.filter((x) => !r.weights.some((y) => y.date === x.date)), ...r.weights].sort((a, b) => a.date.localeCompare(b.date));
+        const starts = periodStarts(r.periodDays);
+        return {
+          ...d,
+          steps: { ...d.steps, ...r.steps },
+          sleep: sleep.sort((a, b) => a.date.localeCompare(b.date)),
+          vitals,
+          bodyWeights: weights,
+          cycle: starts.length ? { ...d.cycle, enabled: true, starts: [...new Set([...d.cycle.starts, ...starts])].sort() } : d.cycle,
+        };
+      });
+      setMsg(
+        [
+          `${days} Tage Schritte`,
+          r.sleep.length ? `${r.sleep.length} Nächte Schlaf` : '',
+          Object.keys(r.vitals).length ? `${Object.keys(r.vitals).length} Tage Ruhepuls/HRV` : '',
+          r.weights.length ? `${r.weights.length} Gewichtswerte` : '',
+          r.periodDays.length ? `${periodStarts(r.periodDays).length} Perioden` : '',
+        ].filter(Boolean).join(', ') + ' importiert.',
+      );
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -62,6 +86,7 @@ export default function StepsScreen() {
       )}
 
       <SectionTitle>Aus Apple Health importieren</SectionTitle>
+      <Text style={styles.muted}>Übernommen werden Schritte, Schlaf (mit Phasen), Ruhepuls, HRV, Gewicht und Periode.</Text>
       <Card>
         <Text style={styles.text}>So geht’s auf dem iPhone:</Text>
         <Text style={styles.muted}>

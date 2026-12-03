@@ -176,3 +176,15 @@ export function routeHistory(w: Workout, all: Workout[], p: Profile) {
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
+
+/**
+ * Fitnessalter: das Alter, in dem der Durchschnitt deines Geschlechts deine VO2max hat.
+ * Grobe Normwerte (nach HUNT-Fitnessstudie, NTNU): Männer ca. 54 mit 20 Jahren, Frauen ca. 45, etwa −0,4 bzw. −0,33 pro Jahr.
+ */
+export function fitnessAge(vo2: number, p: Profile) {
+  const w = p.sex === 'w';
+  const at20 = w ? 45 : 54;
+  const slope = w ? 0.33 : 0.4;
+  const age = 20 + (at20 - vo2) / slope;
+  return Math.round(Math.max(18, Math.min(90, age)));
+}

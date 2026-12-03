@@ -56,3 +56,17 @@ export async function foodFromPhoto(key: string, base64: string, mime: string, h
 export async function testKey(key: string) {
   await ask(key, [{ text: 'Antworte nur mit OK.' }]);
 }
+
+/** Gesprochenes Essen („200 g Haferflocken und eine Banane“) in Lebensmittel mit Nährwerten zerlegen */
+export async function foodFromText(key: string, text: string): Promise<FoodGuess[]> {
+  const t = await ask(key, [{
+    text:
+      'Zerlege diese Beschreibung einer Mahlzeit in Lebensmittel. Schätze Menge (Gramm) und Nährwerte mit üblichen deutschen Nährwerttabellen. ' +
+      'Antworte nur mit JSON: [{"name": "deutscher Name", "grams": Zahl, "kcal": Zahl, "protein": Gramm, "carbs": Gramm, "fat": Gramm, "fiber": Gramm}].\n\n' + text,
+  }], true);
+  const arr = JSON.parse(t.replace(/^```json|```$/g, ''));
+  return (Array.isArray(arr) ? arr : [arr]).map((x: Partial<FoodGuess>) => ({
+    name: String(x.name ?? 'Essen'), grams: Math.round(Number(x.grams) || 0), kcal: Math.round(Number(x.kcal) || 0),
+    protein: Math.round(Number(x.protein) || 0), carbs: Math.round(Number(x.carbs) || 0), fat: Math.round(Number(x.fat) || 0), fiber: Math.round(Number(x.fiber) || 0),
+  }));
+}

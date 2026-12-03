@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { ReactNode, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
 
 import { SensorCard } from '@/components/SensorCard';
 import { Button, Card, Chip, colors, confirmAction, NumberField, Screen, SectionTitle, Segmented, styles } from '@/components/ui';
@@ -83,8 +83,21 @@ export default function ProfileScreen() {
       <SectionTitle>Mehr</SectionTitle>
       <Card style={{ gap: 4 }}>
         <Button title="Laufschuhe" icon="footsteps-outline" variant="secondary" onPress={() => router.push('/shoes')} />
-        <Button title="Schritte aus Apple Health" icon="walk-outline" variant="secondary" onPress={() => router.push('/steps')} />
+        <Button title="Apple Health importieren" icon="walk-outline" variant="secondary" onPress={() => router.push('/steps')} />
         <Button title="Erholung messen" icon="heart-outline" variant="secondary" onPress={() => router.push('/recovery')} />
+        <Button title="Startseite anpassen" icon="grid-outline" variant="secondary" onPress={() => router.push('/home-edit')} />
+        <Button title="Gewicht und Maße" icon="body-outline" variant="secondary" onPress={() => router.push('/body')} />
+        <Button title="Routen und Segmente" icon="git-branch-outline" variant="secondary" onPress={() => router.push('/routes')} />
+        <Button title={data.geminiKey ? 'KI (Gemini): eingerichtet ✓' : 'KI (Gemini) einrichten'} icon="sparkles-outline" variant="secondary" onPress={() => router.push('/ai-key')} />
+      </Card>
+
+      <SectionTitle>Zyklus</SectionTitle>
+      <Card>
+        <View style={[styles.row, { justifyContent: 'space-between' }]}>
+          <Text style={[styles.text, { flex: 1 }]}>Zyklus verfolgen (Phase, Tipps fürs Training)</Text>
+          <Switch value={data.cycle.enabled} onValueChange={(v) => update((d) => ({ ...d, cycle: { ...d.cycle, enabled: v } }))} />
+        </View>
+        {data.cycle.enabled && <Button title="Zyklus öffnen" small variant="secondary" onPress={() => router.push('/cycle')} />}
       </Card>
 
       <SectionTitle>Daten sichern</SectionTitle>

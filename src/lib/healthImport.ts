@@ -2,6 +2,8 @@
 // Die Datei kann mehrere hundert MB groß sein. Sie wird deshalb Stück für Stück gelesen und nie ganz in den Speicher geladen.
 // Entpacken mit der eingebauten DecompressionStream-Funktion des Browsers (Safari ab iOS 16.4), ohne Zusatzbibliothek.
 
+import { BodyWeight, SleepEntry } from './store';
+
 type Progress = (done: number, total: number) => void;
 
 const u16 = (v: DataView, o: number) => v.getUint16(o, true);
@@ -65,11 +67,23 @@ async function findXmlInZip(file: File) {
   throw new Error('In der ZIP-Datei wurde keine export.xml gefunden. Ist das der Export aus der Health-App?');
 }
 
+export type HealthResult = {
+  steps: Record<string, number>;
+  sleep: SleepEntry[];
+  vitals: Record<string, { rhr?: number; hrv?: number }>;
+  weights: BodyWeight[];
+  periodDays: string[];
+};
+
+/** "2024-01-01 23:10:00 +0100" → Date */
+const parseHealthDate = (s: string) => new Date(s.replace(' ', 'T').replace(/ ([+-]\d{2})(\d{2})$/, '$1:$2'));
+const localKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 /**
- * Liest alle Schritt-Einträge und summiert sie pro Tag.
+ * Liest Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Periode aus dem Health-Export.
  * iPhone und Apple Watch zählen teils dieselben Schritte. Darum wird pro Tag die Quelle mit den meisten Schritten genommen.
  */
-export async function importStepsFromHealth(file: File, onProgress?: Progress): Promise<Record<string, number>> {
+export async function importFromHealth(file: File, onProgress?: Progress): Promise<HealthResult> {
   let stream: ReadableStream<Uint8Array>;
   let total: number;
   if (/\.zip$/i.test(file.name) || file.type.includes('zip')) {
@@ -85,8 +99,16 @@ export async function importStepsFromHealth(file: File, onProgress?: Progress): 
   }
 
   const perSource: Record<string, Record<string, number>> = {}; // Tag → Quelle → Schritte
+  type Night = { start: number; end: number; asleep: number; awake: number; deep: number; rem: number; core: number; inBed: number };
+  const nights: Record<string, Record<string, Night>> = {}; // Morgen → Quelle → Nacht
+  const rhr: Record<string, number[]> = {};
+  const hrv: Record<string, number[]> = {};
+  const weights: Record<string, number> = {};
+  const period = new Set<string>();
+
   const reader = stream.pipeThrough(new TextDecoderStream() as unknown as ReadableWritablePair<string, Uint8Array>).getReader();
-  const re = /<Record type="HKQuantityTypeIdentifierStepCount"([^>]*)>/g;
+  const re = /<Record type="HK(?:QuantityTypeIdentifier(StepCount|RestingHeartRate|HeartRateVariabilitySDNN|BodyMass)|CategoryTypeIdentifier(SleepAnalysis|MenstrualFlow))"([^>]*)>/g;
+  const attr = (a: string, k: string) => new RegExp(`${k}="([^"]*)"`).exec(a)?.[1];
   let carry = '';
   for (;;) {
     const { value, done } = await reader.read();
@@ -97,20 +119,93 @@ export async function importStepsFromHealth(file: File, onProgress?: Progress): 
     let m: RegExpExecArray | null;
     while ((m = re.exec(text))) {
       lastEnd = re.lastIndex;
-      const attrs = m[1];
-      const date = /startDate="(\d{4}-\d{2}-\d{2})/.exec(attrs)?.[1];
-      const val = Number(/value="([\d.]+)"/.exec(attrs)?.[1]);
-      const src = /sourceName="([^"]*)"/.exec(attrs)?.[1] ?? '?';
-      if (!date || !val) continue;
-      const day = (perSource[date] = perSource[date] ?? {});
-      day[src] = (day[src] ?? 0) + val;
+      const kind = m[1] ?? m[2];
+      const a = m[3];
+      const startS = attr(a, 'startDate');
+      if (!startS) continue;
+      const date = startS.slice(0, 10);
+      const val = attr(a, 'value') ?? '';
+      const src = attr(a, 'sourceName') ?? '?';
+      if (kind === 'StepCount') {
+        const n = Number(val);
+        if (!n) continue;
+        const day = (perSource[date] = perSource[date] ?? {});
+        day[src] = (day[src] ?? 0) + n;
+      } else if (kind === 'RestingHeartRate') {
+        (rhr[date] ??= []).push(Number(val));
+      } else if (kind === 'HeartRateVariabilitySDNN') {
+        (hrv[date] ??= []).push(Number(val));
+      } else if (kind === 'BodyMass') {
+        const unit = attr(a, 'unit');
+        const kg = unit === 'lb' ? Number(val) * 0.4536 : Number(val);
+        if (kg > 20) weights[date] = Math.round(kg * 10) / 10;
+      } else if (kind === 'MenstrualFlow') {
+        if (!/None/.test(val)) period.add(date);
+      } else if (kind === 'SleepAnalysis') {
+        const st = parseHealthDate(startS);
+        const en = parseHealthDate(attr(a, 'endDate') ?? startS);
+        const min = (en.getTime() - st.getTime()) / 60000;
+        if (!(min > 0) || min > 16 * 60) continue;
+        // Nacht gehört zum Morgen, an dem man aufwacht (Ende vor 18 Uhr = dieser Tag)
+        const morning = new Date(en);
+        if (morning.getHours() >= 18) morning.setDate(morning.getDate() + 1);
+        const key = localKey(morning);
+        const n = ((nights[key] ??= {})[src] ??= { start: st.getTime(), end: en.getTime(), asleep: 0, awake: 0, deep: 0, rem: 0, core: 0, inBed: 0 });
+        n.start = Math.min(n.start, st.getTime());
+        n.end = Math.max(n.end, en.getTime());
+        if (/InBed/.test(val)) n.inBed += min;
+        else if (/Awake/.test(val)) n.awake += min;
+        else {
+          n.asleep += min;
+          if (/Deep/.test(val)) n.deep += min;
+          else if (/REM/.test(val)) n.rem += min;
+          else if (/Core/.test(val)) n.core += min;
+        }
+      }
     }
-    // Rest ab dem letzten unvollständigen Tag aufheben
     const cut = Math.max(lastEnd, text.lastIndexOf('<'));
     carry = text.slice(cut).slice(-4000);
   }
-  const out: Record<string, number> = {};
-  for (const [d, src] of Object.entries(perSource)) out[d] = Math.round(Math.max(...Object.values(src)));
+  const steps: Record<string, number> = {};
+  for (const [d, src] of Object.entries(perSource)) steps[d] = Math.round(Math.max(...Object.values(src)));
+  const sleep: SleepEntry[] = [];
+  for (const [d, bySrc] of Object.entries(nights)) {
+    // Quelle mit den meisten geschlafenen Minuten (meist die Uhr); nur „im Bett“ als Notlösung
+    const best = Object.values(bySrc).sort((x, y) => y.asleep - x.asleep || y.inBed - x.inBed)[0];
+    const asleep = Math.round(best.asleep || best.inBed);
+    if (asleep < 60) continue;
+    sleep.push({
+      date: d,
+      start: new Date(best.start).toISOString(),
+      end: new Date(best.end).toISOString(),
+      asleepMin: asleep,
+      awakeMin: best.awake ? Math.round(best.awake) : undefined,
+      stages: best.deep + best.rem + best.core > 0 ? { deep: Math.round(best.deep), rem: Math.round(best.rem), core: Math.round(best.core) } : undefined,
+      source: 'health',
+    });
+  }
+  const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+  const vitals: HealthResult['vitals'] = {};
+  for (const [d, v] of Object.entries(rhr)) (vitals[d] ??= {}).rhr = Math.round(avg(v));
+  for (const [d, v] of Object.entries(hrv)) (vitals[d] ??= {}).hrv = Math.round(avg(v));
+  return {
+    steps,
+    sleep: sleep.sort((x, y) => x.date.localeCompare(y.date)),
+    vitals,
+    weights: Object.entries(weights).map(([date, kg]) => ({ date, kg })).sort((x, y) => x.date.localeCompare(y.date)),
+    periodDays: [...period].sort(),
+  };
+}
+
+/** Aus Periodentagen die Starttage machen (Lücke von mehr als 3 Tagen = neue Periode) */
+export function periodStarts(days: string[]) {
+  const out: string[] = [];
+  let prev = 0;
+  for (const d of days) {
+    const t = Date.parse(d);
+    if (!prev || t - prev > 3 * 86400000) out.push(d);
+    prev = t;
+  }
   return out;
 }
 

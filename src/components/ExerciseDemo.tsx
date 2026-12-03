@@ -10,7 +10,7 @@ export function ExerciseAnimation({ name, style, label = true }: { name: string;
   const [frame, setFrame] = useState(0);
 
   useEffect(() => {
-    const t = setInterval(() => setFrame((f) => 1 - f), 1200);
+    const t = setInterval(() => setFrame((f) => 1 - f), 1700);
     return () => clearInterval(t);
   }, []);
 
@@ -33,10 +33,13 @@ export function ExerciseAnimation({ name, style, label = true }: { name: string;
             position: 'absolute',
             width: '100%',
             height: '100%',
-            opacity: frame === i ? 1 : 0,
+            // unteres Bild bleibt stehen, das obere blendet ein und aus: kein Aufblitzen dazwischen
+            opacity: i === 0 ? 1 : frame,
             // weiches Überblenden im Browser
             transitionProperty: 'opacity',
-            transitionDuration: '500ms',
+            transitionDuration: '900ms',
+            transitionTimingFunction: 'ease-in-out',
+            willChange: 'opacity',
           } as object}
         />
       ))}

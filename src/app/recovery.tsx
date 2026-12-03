@@ -11,6 +11,7 @@ import { dayStrain, formatHm, metricById, metricCompare, recommendedStrain, reco
 import { addDays, dateKey, fmt } from '@/lib/format';
 import { baselineCount, cleanRr, recoveryLabel, recoveryScore, restingHr, rmssd } from '@/lib/recovery';
 import { useSensors } from '@/lib/sensors';
+import { cycleInfo } from '@/lib/cycle';
 import { RecoveryEntry, useStore } from '@/lib/store';
 
 const DURATION = 150; // Sekunden, die ersten 30 s werden verworfen
@@ -137,6 +138,8 @@ function Overview({ date, form }: { date: string; form: number }) {
   const b = baselineCount(history(data, date));
   let tip = l.tip;
   if (r?.score != null && r.score >= 67 && form < -20) tip += ' Deine Belastung der letzten Tage ist aber hoch, übertreib es trotzdem nicht.';
+  const cyc = data.cycle.enabled ? cycleInfo(data, date) : null;
+  if (cyc) tip += ` Zyklustag ${cyc.day} (${cyc.phase.name}): ${cyc.phase.tip}`;
   return (
     <>
       <Text style={[styles.muted, { textAlign: 'center' }]}>{dayTitle(date)}</Text>

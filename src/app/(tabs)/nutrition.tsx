@@ -1,5 +1,10 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { ReactNode, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+
+import { ShowMore } from '@/components/Daily';
+import { MicButton } from '@/components/Mic';
 
 import {
   Button,
@@ -29,8 +34,8 @@ export default function NutritionScreen() {
 
   const meals = data.meals.filter((m) => m.date === day);
   const total = meals.reduce(
-    (t, m) => ({ kcal: t.kcal + m.kcal, protein: t.protein + m.protein, carbs: t.carbs + m.carbs, fat: t.fat + m.fat }),
-    { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+    (t, m) => ({ kcal: t.kcal + m.kcal, protein: t.protein + m.protein, carbs: t.carbs + m.carbs, fat: t.fat + m.fat, fiber: t.fiber + (m.fiber ?? 0) }),
+    { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
   );
   const goals = data.goals;
   const isToday = day === dateKey();
@@ -77,6 +82,7 @@ export default function NutritionScreen() {
         <Macro label="Eiweiß" value={total.protein} goal={goals.protein} color={colors.protein} />
         <Macro label="Kohlenhydrate" value={total.carbs} goal={goals.carbs} color={colors.carbs} />
         <Macro label="Fett" value={total.fat} goal={goals.fat} color={colors.fat} />
+        <Macro label="Ballaststoffe" value={Math.round(total.fiber * 10) / 10} goal={30} color={colors.success} />
         <Button
           title={editGoals ? 'Ziele schließen' : 'Ziele anpassen'}
           icon="options-outline"
@@ -102,13 +108,33 @@ export default function NutritionScreen() {
         )}
       </Card>
 
-      <SectionTitle>Mahlzeit eintragen</SectionTitle>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {([
+          ['suche', 'search', 'Suchen'],
+          ['barcode', 'barcode-outline', 'Barcode'],
+          ['foto', 'camera-outline', 'Foto'],
+          ['sprache', 'mic-outline', 'Sprechen'],
+        ] as const).map(([m, icon, label]) => (
+          <Pressable key={m} style={{ flex: 1 }} onPress={() => router.push(`/food-add?mode=${m}&date=${day}`)}>
+            <Card style={{ padding: 10, alignItems: 'center', gap: 4 }}>
+              <Ionicons name={icon} size={22} color={colors.primary} />
+              <Text style={[styles.text, { fontSize: 13, fontWeight: '600' }]}>{label}</Text>
+            </Card>
+          </Pressable>
+        ))}
+      </View>
+
+      <SectionTitle>Von Hand eintragen</SectionTitle>
       <Card>
-        <Input
-          value={form.name}
-          onChangeText={(name) => setForm({ ...form, name })}
-          placeholder="z. B. Haferflocken mit Banane"
-        />
+        <View style={styles.row}>
+          <Input
+            value={form.name}
+            onChangeText={(name) => setForm({ ...form, name })}
+            placeholder="z. B. Haferflocken mit Banane"
+            style={{ flex: 1 }}
+          />
+          <MicButton value={form.name} onChange={(name) => setForm({ ...form, name })} />
+        </View>
         <View style={styles.row}>
           <Labeled label="kcal">
             <NumberField value={form.kcal} integer onChange={(kcal) => setForm({ ...form, kcal })} />
@@ -149,12 +175,12 @@ export default function NutritionScreen() {
         <EmptyState icon="restaurant-outline" text="Noch nichts eingetragen." />
       ) : (
         <Card>
-          {meals.map((m) => (
+          <ShowMore items={meals} first={8} render={(m) => (
             <View key={m.id} style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.text}>{m.name}</Text>
                 <Text style={[styles.muted, { fontSize: 12 }]}>
-                  E {fmt(m.protein)} g · KH {fmt(m.carbs)} g · F {fmt(m.fat)} g
+                  E {fmt(m.protein)} g · KH {fmt(m.carbs)} g · F {fmt(m.fat)} g{m.fiber ? ` · Ballaststoffe ${fmt(m.fiber)} g` : ''}
                 </Text>
               </View>
               <Text style={[styles.text, { fontWeight: '600' }]}>{fmt(m.kcal)} kcal</Text>
@@ -164,7 +190,7 @@ export default function NutritionScreen() {
                 onPress={() => update((d) => ({ ...d, meals: d.meals.filter((x) => x.id !== m.id) }))}
               />
             </View>
-          ))}
+          )} />
         </Card>
       )}
     </Screen>
