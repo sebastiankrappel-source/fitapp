@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { VoiceInput } from '@/components/Mic';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -28,7 +29,7 @@ export default function DiaryQuestionsScreen() {
   };
   return (
     <Screen>
-      <Input value={q} onChangeText={setQ} placeholder="Suchen …" />
+      <VoiceInput value={q} onChangeText={setQ} placeholder="Suchen …" />
       {!q && (
         <View style={styles.chipWrap}>
           {CATS.map((c) => <Chip key={c} label={c} active={c === cat} onPress={() => setCat(c)} />)}

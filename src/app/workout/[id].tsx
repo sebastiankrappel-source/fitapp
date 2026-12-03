@@ -206,7 +206,7 @@ export default function WorkoutAnalysisScreen() {
           <SportIcon type={w.type} size={24} />
           <View style={{ flex: 1 }}>
             {editing ? (
-              <Input value={w.name} onChangeText={(name) => change((x) => ({ ...x, name }))} style={{ fontSize: 18, fontWeight: '700', backgroundColor: colors.card }} />
+              <VoiceInput value={w.name} onChangeText={(name) => change((x) => ({ ...x, name }))} style={{ fontSize: 18, fontWeight: '700', backgroundColor: colors.card }} />
             ) : (
               <Text style={[styles.h2, { fontSize: 22 }]} numberOfLines={2}>{w.name}</Text>
             )}

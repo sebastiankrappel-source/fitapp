@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { VoiceInput } from './Mic';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { fmt } from '@/lib/format';
 import { newId, useStore, Workout, WorkoutExercise, WorkoutSet } from '@/lib/store';
-import { lastSetsFor, oneRepMax, personalBests, shouldIncrease } from '@/lib/workouts';
+import { lastSetsFor, oneRepMax, personalBests, progressionTip } from '@/lib/workouts';
 import { ExerciseThumb } from './ExerciseDemo';
 import { ExerciseList } from './ExercisePicker';
 import { Button, Card, colors, confirmDelete, IconButton, Input, NumberField, styles } from './ui';
@@ -57,7 +58,7 @@ export function StrengthEditor({ workout, onSetDone }: { workout: Workout; onSet
         const isPr = (s: WorkoutSet) =>
           hadBefore && s.done && s.reps > 0 &&
           (s.weight > 0 ? oneRepMax(s.weight, s.reps) > pb.best1rm : pb.best1rm === 0 && s.reps > pb.maxReps);
-        const increase = shouldIncrease(last, ex.sets) && ex.sets.every((s) => !s.done);
+        const tip = progressionTip(ex.name, last, ex.sets);
         return (
           <View key={ex.id} style={{ gap: 0 }}>
           <Card style={inSuperset ? { borderLeftWidth: 4, borderLeftColor: colors.primary } : undefined}>
@@ -91,26 +92,26 @@ export function StrengthEditor({ workout, onSetDone }: { workout: Workout; onSet
                 Letztes Mal: {last.map((s) => `${s.reps}×${fmt(s.weight)} kg`).join(', ')}
               </Text>
             )}
-            <Input
+            <VoiceInput
               value={data.exerciseNotes[ex.name] ?? ''}
               onChangeText={(t) => setNote(ex.name, t)}
               placeholder="Notiz, z. B. Sitzhöhe 4, Griff eng"
               style={{ fontSize: 14, paddingVertical: 7 }}
             />
-            {increase && (
-              <View style={[styles.row, { backgroundColor: colors.successSoft, borderRadius: 10, padding: 10 }]}>
-                <Ionicons name="trending-up" size={20} color={colors.success} />
-                <Text style={[styles.text, { flex: 1, fontSize: 14 }]}>
-                  Letztes Mal alle Sätze geschafft. Probier heute +2,5 kg!
-                </Text>
-                <Button
-                  title="+2,5 kg"
-                  small
-                  variant="secondary"
-                  onPress={() =>
-                    changeExercise(ex.id, (e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, weight: s.weight + 2.5 })) }))
-                  }
-                />
+            {tip && (
+              <View style={[styles.row, { backgroundColor: tip.add ? colors.successSoft : colors.warnSoft, borderRadius: 10, padding: 10 }]}>
+                <Ionicons name={tip.add ? 'trending-up' : 'pause-circle-outline'} size={20} color={tip.add ? colors.success : colors.warn} />
+                <Text style={[styles.text, { flex: 1, fontSize: 14 }]}>{tip.text}</Text>
+                {tip.add > 0 && (
+                  <Button
+                    title={`+${fmt(tip.add)} kg`}
+                    small
+                    variant="secondary"
+                    onPress={() =>
+                      changeExercise(ex.id, (e) => ({ ...e, sets: e.sets.map((s) => (s.warmup ? s : { ...s, weight: s.weight + tip.add })) }))
+                    }
+                  />
+                )}
               </View>
             )}
 
@@ -118,6 +119,7 @@ export function StrengthEditor({ workout, onSetDone }: { workout: Workout; onSet
               <Text style={[styles.muted, { width: 34 }]}>Satz</Text>
               <Text style={[styles.muted, { flex: 1, textAlign: 'center' }]}>kg</Text>
               <Text style={[styles.muted, { flex: 1, textAlign: 'center' }]}>Wdh.</Text>
+              <Text style={[styles.muted, { width: 38, textAlign: 'center', fontSize: 12 }]}>RPE</Text>
               <View style={{ width: 66 }} />
             </View>
 
@@ -149,6 +151,14 @@ export function StrengthEditor({ workout, onSetDone }: { workout: Workout; onSet
                   style={{ flex: 1 }}
                 />
                 <Pressable
+                  onPress={() => changeSet(ex.id, set.id, { rpe: set.rpe === undefined ? 7 : set.rpe >= 10 ? undefined : set.rpe + 1 })}
+                  accessibilityLabel="Anstrengung"
+                  hitSlop={4}
+                  style={{ width: 38, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: set.rpe ? (set.rpe >= 9 ? colors.warnSoft : colors.seg) : 'transparent', borderWidth: set.rpe ? 0 : 1, borderColor: colors.border }}
+                >
+                  <Text style={{ fontWeight: '700', color: set.rpe ? colors.text : colors.muted, fontSize: 13 }}>{set.rpe ?? '–'}</Text>
+                </Pressable>
+                <Pressable
                   onPress={() => {
                     changeSet(ex.id, set.id, { done: !set.done });
                     // Im Supersatz geht es ohne Pause direkt zur nächsten Übung
@@ -172,7 +182,7 @@ export function StrengthEditor({ workout, onSetDone }: { workout: Workout; onSet
             })}
 
             {exIndex === 0 && (
-              <Text style={[styles.muted, { fontSize: 12 }]}>Tipp: Satznummer antippen macht daraus einen Aufwärmsatz (A). Der zählt nicht für Bestwerte.</Text>
+              <Text style={[styles.muted, { fontSize: 12 }]}>Tipp: Satznummer antippen macht daraus einen Aufwärmsatz (A). RPE antippen = wie schwer war der Satz (7 = noch 3 Wdh. drin, 10 = nichts mehr drin). Daraus kommt der Vorschlag fürs nächste Mal.</Text>
             )}
 
             {ex.sets.some(isPr) && (

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { VoiceInput } from './Mic';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -37,7 +38,7 @@ export function ExerciseList({ onPick, selected = [], group = null, hideFilter }
 
   return (
     <View style={{ gap: 10 }}>
-      <Input value={text} onChangeText={setText} placeholder={`${LIBRARY.length} Übungen durchsuchen`} />
+      <VoiceInput value={text} onChangeText={setText} placeholder={`${LIBRARY.length} Übungen durchsuchen`} />
       {!hideFilter && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           <Chip label="Alle" active={!filter} onPress={() => setFilter(null)} />

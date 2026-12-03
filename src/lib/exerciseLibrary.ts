@@ -251,8 +251,8 @@ export function exerciseImages(e: LibraryExercise) {
 }
 
 /** Bis zu 4 Alternativen: gleiche Muskelgruppe und gleicher Hauptmuskel zuerst. */
-export function alternativesFor(e: LibraryExercise) {
-  return LIBRARY.filter((x) => x.group === e.group && x.name !== e.name)
+export function alternativesFor(e: LibraryExercise, gear: string[] = []) {
+  return LIBRARY.filter((x) => x.group === e.group && x.name !== e.name && (!gear.length || gear.includes(x.gear)))
     .sort((a, b) => Number(b.primary[0] === e.primary[0]) - Number(a.primary[0] === e.primary[0]))
     .slice(0, 4);
 }

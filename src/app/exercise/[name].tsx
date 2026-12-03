@@ -1,4 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { VoiceInput } from '@/components/Mic';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -72,7 +73,7 @@ export default function ExerciseScreen() {
                 </>
               )}
               <Text style={[styles.h2, { marginTop: 4 }]}>Alternativen</Text>
-              {alternativesFor(ex).map((a) => (
+              {alternativesFor(ex, data.equipment).map((a) => (
                 <Pressable
                   key={a.name}
                   onPress={() => router.push(`/exercise/${encodeURIComponent(a.name)}`)}
@@ -150,7 +151,7 @@ export default function ExerciseScreen() {
             )}
             <Card>
               <Text style={styles.h2}>Notiz</Text>
-              <Input
+              <VoiceInput
                 value={data.exerciseNotes[name] ?? ''}
                 onChangeText={(t) => update((d) => ({ ...d, exerciseNotes: { ...d.exerciseNotes, [name]: t } }))}
                 placeholder="z. B. Sitzhöhe 4, Rückenlehne Stufe 2"

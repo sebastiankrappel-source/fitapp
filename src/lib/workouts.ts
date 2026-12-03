@@ -152,3 +152,24 @@ export function shouldIncrease(last: WorkoutSet[] | null, current: WorkoutSet[])
   const sameWeight = last.every((s) => s.weight === weight) && current.every((s) => s.weight === weight);
   return weight > 0 && sameWeight && last.length >= current.length && last.every((s) => s.reps >= targetReps);
 }
+
+/**
+ * Steigerungsvorschlag aus dem letzten Mal (doppelte Progression + Anstrengung):
+ * alle Sätze geschafft und nicht zu schwer (RPE ≤ 8 oder keine Angabe) → mehr Gewicht.
+ * Sehr schwer (RPE ≥ 9,5) → Gewicht halten.
+ */
+export function progressionTip(name: string, last: WorkoutSet[] | null, current: WorkoutSet[]): { text: string; add: number } | null {
+  if (!last?.length || !current.length || current.some((s) => s.done)) return null;
+  const work = last.filter((s) => !s.warmup);
+  if (!work.length) return null;
+  const rpes = work.map((s) => s.rpe).filter((r): r is number => !!r);
+  const avgRpe = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
+  const lower = /kniebeuge|kreuzheben|beinpresse|hip thrust|squat|deadlift/i.test(name);
+  const step = lower ? 5 : 2.5;
+  if (avgRpe !== null && avgRpe >= 9.5) return { text: `Letztes Mal war es sehr schwer (Anstrengung ${fmtR(avgRpe)}). Bleib heute beim Gewicht.`, add: 0 };
+  if (shouldIncrease(last, current) && (avgRpe === null || avgRpe <= 8.5))
+    return { text: `Letztes Mal alle Sätze geschafft${avgRpe !== null ? ` mit Anstrengung ${fmtR(avgRpe)}` : ''}. Probier heute +${String(step).replace('.', ',')} kg!`, add: step };
+  if (work.every((s) => s.reps >= 12) && work[0].weight > 0) return { text: `Schon 12 Wiederholungen oder mehr. Zeit für +${String(step).replace('.', ',')} kg und dafür weniger Wiederholungen.`, add: step };
+  return null;
+}
+const fmtR = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',');

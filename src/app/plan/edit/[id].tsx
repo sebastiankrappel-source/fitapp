@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { VoiceInput } from '@/components/Mic';
 import { Fragment, ReactNode, useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -57,7 +58,7 @@ export default function PlanEditScreen() {
   return (
     <Screen>
       <Text style={styles.muted}>Name des Workouts</Text>
-      <Input
+      <VoiceInput
         value={plan.name}
         onChangeText={(name) => change((p) => ({ ...p, name }))}
         style={{ fontSize: 20, fontWeight: '700', backgroundColor: colors.card }}

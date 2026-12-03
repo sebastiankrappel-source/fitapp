@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { VoiceInput } from '@/components/Mic';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -69,7 +70,7 @@ export default function ShoesScreen() {
 
       <SectionTitle>Neuer Schuh</SectionTitle>
       <Card>
-        <Input value={name} onChangeText={setName} placeholder="Name, z. B. Blaue Laufschuhe" />
+        <VoiceInput value={name} onChangeText={setName} placeholder="Name, z. B. Blaue Laufschuhe" />
         <View style={styles.row}>
           <Text style={[styles.text, { flex: 1 }]}>Schon gelaufen (km)</Text>
           <NumberField value={startKm} onChange={setStartKm} style={{ width: 100 }} />
