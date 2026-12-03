@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { overtraining } from '@/lib/overtraining';
 import { Pressable, Text, View } from 'react-native';
 
 import { dayTitle, goTrend, InfoBox, Ring, SecLabel, ValueRow, WeekBars } from '@/components/Daily';
@@ -68,6 +69,18 @@ export default function StrainScreen() {
           <Text style={[styles.muted, { fontSize: 12 }]}>Ø 30 Tage: {fmt(avgOf(metricSeries(metricById('strain')!, data, addDays(date, -1), 30).map((x) => x.v)))}</Text>
         </Card>
       </Pressable>
+      {(() => {
+        const o = overtraining(data, date);
+        return (
+          <Card>
+            <SecLabel>Überlastungs-Check</SecLabel>
+            <Text style={[styles.text, { fontWeight: '700', color: o.level === 2 ? colors.danger : o.level === 1 ? colors.warn : colors.success }]}>{o.text}</Text>
+            {o.signs.map((s) => <Text key={s} style={styles.text}>⚠ {s}</Text>)}
+            {o.ok.map((s) => <Text key={s} style={styles.muted}>✓ {s}</Text>)}
+            <Text style={[styles.muted, { fontSize: 12 }]}>Verglichen werden die letzten 7 Tage mit deinen 30 Tagen davor: HRV, Ruhepuls, Belastung, Schlaf und Erholung.</Text>
+          </Card>
+        );
+      })()}
       <Card>
         <InfoBox title="Was ist die Belastung?" text={metricById('strain')!.info + ' Der helle Bogen im Kreis zeigt, wie viel heute zu deiner Erholung passt.'} />
       </Card>

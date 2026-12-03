@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { ShowMore } from '@/components/Daily';
 import { MicButton } from '@/components/Mic';
+import { EnergyCard } from '@/components/Energy';
 
 import {
   Button,
@@ -107,6 +108,8 @@ export default function NutritionScreen() {
           </View>
         )}
       </Card>
+
+      <EnergyCard date={day} />
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {([

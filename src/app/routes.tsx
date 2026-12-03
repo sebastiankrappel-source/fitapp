@@ -61,6 +61,7 @@ function RouteList({ onPlan }: { onPlan: () => void }) {
         </Card>
       ))}
       <Button title="Neue Route planen" icon="add" variant="secondary" onPress={onPlan} />
+      <Button title="Runde vorschlagen lassen" icon="compass-outline" variant="secondary" onPress={() => router.push('/route-ideas')} />
       {Platform.OS === 'web' && (
         <Card>
           <SecLabel>Karten offline</SecLabel>

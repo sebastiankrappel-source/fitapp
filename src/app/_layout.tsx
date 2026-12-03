@@ -58,6 +58,10 @@ export default function RootLayout() {
               <Stack.Screen name="add" options={{ title: 'Eintragen', presentation: 'modal' }} />
               <Stack.Screen name="workout-add" options={{ title: 'Training nachtragen' }} />
               <Stack.Screen name="map/[id]" options={{ title: 'Karte' }} />
+              <Stack.Screen name="intake" options={{ title: 'Koffein und Alkohol' }} />
+              <Stack.Screen name="calendar" options={{ title: 'Trainingskalender' }} />
+              <Stack.Screen name="zepp" options={{ title: 'Zepp importieren' }} />
+              <Stack.Screen name="route-ideas" options={{ title: 'Laufrunden-Vorschläge' }} />
               <Stack.Screen name="month" options={{ title: 'Monatsbericht' }} />
               <Stack.Screen name="mobility" options={{ title: 'Mobility' }} />
               <Stack.Screen name="year" options={{ title: 'Jahresrückblick' }} />

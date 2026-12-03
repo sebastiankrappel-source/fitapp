@@ -84,6 +84,7 @@ export default function ProfileScreen() {
       <Card style={{ gap: 4 }}>
         <Button title="Laufschuhe" icon="footsteps-outline" variant="secondary" onPress={() => router.push('/shoes')} />
         <Button title="Apple Health importieren" icon="walk-outline" variant="secondary" onPress={() => router.push('/steps')} />
+        <Button title="Zepp (Amazfit) importieren" icon="watch-outline" variant="secondary" onPress={() => router.push('/zepp')} />
         <Button title="Erholung messen" icon="heart-outline" variant="secondary" onPress={() => router.push('/recovery')} />
         <Button title="Startseite anpassen" icon="grid-outline" variant="secondary" onPress={() => router.push('/home-edit')} />
         <Button title="Gewicht und Maße" icon="body-outline" variant="secondary" onPress={() => router.push('/body')} />
@@ -145,6 +146,9 @@ export default function ProfileScreen() {
           ) : (
             <NumberField value={p.weightKg} onChange={(weightKg) => set({ weightKg })} />
           )}
+        </Field>
+        <Field label="Größe (cm)">
+          <NumberField value={p.heightCm ?? 0} integer placeholder="für den Kalorienverbrauch" onChange={(heightCm) => set({ heightCm })} />
         </Field>
         <Field label="Ruhepuls">
           <NumberField value={p.restHr} integer onChange={(restHr) => set({ restHr })} />

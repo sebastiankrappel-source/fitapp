@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { toLL } from '@/lib/geo';
 
-import { effectiveProfile, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
+import { effectiveProfile, elevation, gradeAdjusted, gradeFactor, liveGrade, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
 import { fmt, formatDuration, formatKm, formatPace } from '@/lib/format';
 import { gpsLabel } from '@/lib/gpsPreview';
 import { useRecorder } from '@/lib/recorder';
@@ -39,6 +39,19 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
   const speedNow = sport.pace ? (rec.speed > 0 ? formatPace(1000 / rec.speed) : '–') : fmt(rec.speed * 3.6);
   const speedAvg = sport.pace ? formatPace(1000 / avgSpeed) : fmt(avgSpeed * 3.6);
   const unit = sport.pace ? '/km' : 'km/h';
+
+  // Steigung und steigungsbereinigtes Tempo (GAP). Nicht bei jedem GPS-Punkt neu rechnen.
+  const n5 = Math.floor(w.track.length / 5);
+  const grade = useMemo(() => (sport.gps ? liveGrade(w.track) : null), [n5]); // eslint-disable-line react-hooks/exhaustive-deps
+  const n30 = Math.floor(w.track.length / 30);
+  const ratio = useMemo(() => {
+    if (!sport.pace || w.track.length < 30) return null;
+    const el = elevation(w.track);
+    return el ? gradeAdjusted(w.track, el.series)?.ratio ?? null : null;
+  }, [n30]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gradeText = grade === null ? '–' : `${grade > 0.005 ? '+' : grade < -0.005 ? '−' : ''}${Math.abs(Math.round(grade * 100))} %`;
+  const gapNow = sport.pace && rec.speed > 0 ? formatPace(1000 / rec.speed / gradeFactor(grade ?? 0)) : '–';
+  const gapAvg = ratio && rec.distance > 0 ? formatPace((rec.elapsed / (rec.distance * ratio)) * 1000) : speedAvg;
 
   const gl = gpsLabel(rec.gps, rec.gpsAcc);
   const gpsText = rec.gps === 'off' ? 'kein GPS' : gl.text;
@@ -88,8 +101,11 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
                 : k === 'avg' ? speedAvg
                 : k === 'hr' ? (bpm ? String(bpm) : '–')
                 : k === 'cad' ? (rec.cadence ? String(rec.cadence) : '–')
+                : k === 'grade' ? gradeText
+                : k === 'gap' ? gapNow
+                : k === 'avggap' ? gapAvg
                 : lapText(w, rec.distance, sport.pace);
-              const l = k === 'dist' ? 'km' : k === 'pace' || k === 'avg' ? `${FIELDS[k]} ${unit}` : FIELDS[k];
+              const l = k === 'dist' ? 'km' : k === 'pace' || k === 'avg' || k === 'gap' || k === 'avggap' ? `${FIELDS[k]} ${unit}` : FIELDS[k];
               return (
                 <View key={k} style={{ width: '50%', alignItems: 'center' }}>
                   <Text style={{ fontSize: 34, fontWeight: '800', color: k === 'hr' && zone ? zone.color : colors.text, fontVariant: ['tabular-nums'] }}>{v}</Text>
@@ -131,6 +147,8 @@ export function RunLive({ w, onFinish, onDiscard }: { w: Workout; onFinish: () =
           label={zone ? `Puls · ${zone.name}` : 'Puls'}
           color={zone?.color}
         />
+        {sport.gps && <Big value={gradeText} label="Steigung" color={grade !== null && Math.abs(grade) >= 0.03 ? (grade > 0 ? colors.danger : colors.success) : undefined} />}
+        {sport.pace && <Big value={gapNow} label={`GAP jetzt ${unit}`} />}
       </View>
 
       {bpm !== null && (
@@ -280,6 +298,9 @@ export const FIELDS: Record<string, string> = {
   hr: 'Puls',
   cad: 'Schrittfrequenz',
   lap: 'Letzter km',
+  grade: 'Steigung',
+  gap: 'GAP jetzt',
+  avggap: 'Ø GAP',
 };
 
 export function RunSettingsCard() {

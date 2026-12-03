@@ -84,6 +84,23 @@ export function ElevationCard({ w }: { w: Workout }) {
             </Text>
           </View>
         )}
+        {gap && (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden' }}>
+              <View style={{ flex: gap.share.up, backgroundColor: colors.danger }} />
+              <View style={{ flex: gap.share.flat, backgroundColor: colors.border }} />
+              <View style={{ flex: gap.share.down, backgroundColor: colors.success }} />
+            </View>
+            <Text style={[styles.muted, { fontSize: 12 }]}>
+              {Math.round(gap.share.up * 100)} % bergauf · {Math.round(gap.share.flat * 100)} % flach · {Math.round(gap.share.down * 100)} % bergab (ab 3 % Steigung)
+            </Text>
+            {gap.steepest && (
+              <Text style={styles.text}>
+                Steilstes Stück: <Text style={{ fontWeight: '700' }}>{fmt(Math.round(gap.steepest.grade * 1000) / 10)} %</Text> über 200 m bei km {fmt(Math.round(gap.steepest.km * 10) / 10)}
+              </Text>
+            )}
+          </View>
+        )}
         <Text style={[styles.muted, { fontSize: 12 }]}>
           {el.fromDem ? 'Höhe aus einem Geländemodell (Open-Meteo).' : 'Höhe aus dem GPS des Handys, geglättet. Kann um einige Meter abweichen.'}
         </Text>

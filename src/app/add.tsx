@@ -17,6 +17,8 @@ export default function AddScreen() {
     { icon: 'moon-outline', label: 'Schlaf', sub: 'letzte Nacht eintragen', to: `/sleep?date=${d}&add=1`, color: colors.sleep },
     { icon: 'book-outline', label: 'Tagebuch', sub: 'Fragen zu gestern, Notiz sprechen', to: `/diary?date=${d}`, color: colors.primary },
     { icon: 'restaurant-outline', label: 'Essen', sub: 'Mahlzeit, Barcode, Foto oder Sprache', to: '/nutrition', color: '#E8590C' },
+    { icon: 'cafe-outline', label: 'Koffein und Alkohol', sub: 'Tassen und Gläser zählen', to: '/intake', color: '#8B5E3C' },
+    { icon: 'calendar-outline', label: 'Training planen', sub: 'Trainingskalender für die Woche', to: '/calendar', color: colors.primary },
     { icon: 'scale-outline', label: 'Gewicht und Maße', sub: 'Gewicht, Bauchumfang, Körperfett', to: '/body', color: '#0CA678' },
     { icon: 'water-outline', label: 'Periode', sub: 'Zyklus eintragen', to: '/cycle', color: '#D6336C', show: data.cycle.enabled },
     { icon: 'time-outline', label: 'Training nachtragen', sub: 'ohne Aufzeichnung, z. B. Kurs oder Tennis', to: '/workout-add', color: colors.strain },

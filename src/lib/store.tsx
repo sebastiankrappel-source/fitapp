@@ -164,6 +164,8 @@ export type Profile = {
   weightKg: number;
   maxHr: number;
   restHr: number;
+  /** Körpergröße in cm, für den Grundumsatz. 0/leer = Schätzung */
+  heightCm?: number;
 };
 
 export type AppData = {
@@ -220,10 +222,19 @@ export type AppData = {
   runFields: string[];
   /** Schlüssel für Google Gemini (nur auf dem Gerät gespeichert) */
   geminiKey?: string;
+  /** Geplante Einheiten im Trainingskalender */
+  schedule: PlannedItem[];
+  /** Verschobene Einheiten des Laufplans: "Woche-Einheit" → Datum */
+  runPlanMoves: Record<string, string>;
+  /** Koffein (Tassen) und Alkohol (Getränke) pro Tag, mit Uhrzeit des letzten */
+  intake: Record<string, Intake>;
 };
 
+export type PlannedItem = { id: string; date: string; title: string; kind: 'kraft' | 'sport' | 'notiz'; planId?: string; sport?: SportType; note?: string };
+export type Intake = { coffee: number; alcohol: number; lastCoffee?: string; lastAlcohol?: string };
+
 export const DEFAULT_HOME: HomeLayout = {
-  sections: ['werte', 'tag', 'nacht', 'tagebuch', 'dashboard', 'plan', 'woche', 'muskeln', 'essen', 'letzte'],
+  sections: ['werte', 'tag', 'nacht', 'genuss', 'tagebuch', 'dashboard', 'plan', 'woche', 'muskeln', 'essen', 'letzte'],
   hidden: [],
   dashboard: ['hrv', 'rhr', 'steps', 'vo2', 'weekKm'],
 };
@@ -281,6 +292,9 @@ const DEFAULT_DATA: AppData = {
   yearGoalKm: 0,
   equipment: [],
   runFields: ['time', 'dist', 'pace', 'hr'],
+  schedule: [],
+  runPlanMoves: {},
+  intake: {},
 };
 
 /** Ältere gespeicherte Daten auf das aktuelle Format bringen. */

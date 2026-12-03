@@ -253,6 +253,9 @@ export default function WorkoutAnalysisScreen() {
               <StatTile label={hr ? 'Kalorien' : 'Kalorien (geschätzt)'} value={fmt(kcal)} unit="kcal" />
               {load !== null && <StatTile label={`Belastung · ${loadLabel(load)}`} value={String(load)} />}
               {el && el.up >= 5 && <StatTile label="Anstieg" value={String(Math.round(el.up))} unit="m" />}
+              {gap && Math.abs(gap.ratio - 1) >= 0.02 && seconds > 0 && distance > 0 && (
+                <StatTile label="Ø GAP (flach)" value={formatPace((seconds / (distance * gap.ratio)) * 1000)} unit="/km" color={sport.color} />
+              )}
               {avgCad !== null && <StatTile label="Ø Schrittfrequenz" value={String(avgCad)} unit="/min" />}
               {vo2 !== null && <StatTile label="VO2max (dieser Lauf)" value={fmt(vo2)} />}
               {pred !== null && (
@@ -410,12 +413,17 @@ export default function WorkoutAnalysisScreen() {
                             <Text style={[styles.text, isFast && { fontWeight: '700', color: sport.color }]}>
                               {sport.pace ? formatPace(pace) : fmt((s.distance / s.seconds) * 3.6)}
                               {isFast ? '  ⚡' : ''}
-                              {gap && Math.abs((gap.perKm[s.km - 1] ?? 1) - 1) >= 0.03 ? (
-                                <Text style={[styles.muted, { fontSize: 12, fontWeight: '400' }]}>
-                                  {'  '}≙ {formatPace(pace / (gap.perKm[s.km - 1] ?? 1))} flach
-                                </Text>
-                              ) : null}
                             </Text>
+                            {gap && (Math.abs((gap.perKm[s.km - 1] ?? 1) - 1) >= 0.03 || Math.abs(gap.gradeKm[s.km - 1] ?? 0) >= 0.01) ? (
+                              <Text style={[styles.muted, { fontSize: 12 }]}>
+                                {Math.abs((gap.perKm[s.km - 1] ?? 1) - 1) >= 0.03 ? `≙ ${formatPace(pace / (gap.perKm[s.km - 1] ?? 1))} flach` : ''}
+                                {Math.abs(gap.gradeKm[s.km - 1] ?? 0) >= 0.01 ? (
+                                  <Text style={{ fontWeight: '700', color: (gap.gradeKm[s.km - 1] ?? 0) > 0 ? colors.danger : colors.success }}>
+                                    {' '}{(gap.gradeKm[s.km - 1] ?? 0) > 0 ? '↗' : '↘'}{fmt(Math.abs(Math.round((gap.gradeKm[s.km - 1] ?? 0) * 1000) / 10))} %
+                                  </Text>
+                                ) : null}
+                              </Text>
+                            ) : null}
                             <ProgressBar value={fastest * 1000} max={pace} color={sport.color} />
                           </View>
                           <Text style={[styles.text, { width: 70, textAlign: 'right' }]}>{formatDuration(s.seconds)}</Text>

@@ -1,4 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { plannedToday } from '@/lib/schedule';
+import { overtraining } from '@/lib/overtraining';
+import { sleepCoach } from '@/lib/coach';
+import { energyLine } from '@/components/Energy';
+import { IntakeCard } from '@/components/Intake';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -33,6 +38,7 @@ export default function TodayScreen() {
     <Screen>
       <DayHeader date={date} setDate={setDate} />
       <Rings date={date} />
+      <OverloadBanner date={date} />
       {sections.map((s) => {
         switch (s) {
           case 'werte': return <BodyValues key={s} date={date} />;
@@ -44,6 +50,7 @@ export default function TodayScreen() {
           case 'woche': return isToday ? <WeekGoals key={s} /> : null;
           case 'muskeln': return <Muscles key={s} date={date} />;
           case 'essen': return <Food key={s} date={date} />;
+          case 'genuss': return <IntakeCard key={s} date={date} />;
           case 'letzte': return isToday ? <LastWorkouts key={s} /> : null;
           default: return null;
         }
@@ -206,18 +213,40 @@ function MyDay({ date }: { date: string }) {
   );
 }
 
+function OverloadBanner({ date }: { date: string }) {
+  const { data } = useStore();
+  const o = overtraining(data, date);
+  if (!o.level) return null;
+  const c = o.level === 2 ? colors.danger : colors.warn;
+  return (
+    <Card style={{ borderColor: c, borderWidth: 2, gap: 6 }}>
+      <Text style={[styles.text, { fontWeight: '800', color: c }]}>{o.level === 2 ? '⚠ Achtung: Übertraining möglich' : '⚠ Erste Zeichen von Überlastung'}</Text>
+      {o.signs.map((s) => <Text key={s} style={[styles.text, { fontSize: 14 }]}>• {s}</Text>)}
+      <Text style={[styles.muted, { fontSize: 13, lineHeight: 19 }]}>{o.text}</Text>
+    </Card>
+  );
+}
+
 function Tonight({ date }: { date: string }) {
   const { data } = useStore();
-  const need = sleepNeed(data, date);
+  const c = sleepCoach(data, date);
+  const isToday = date === dateKey();
   return (
     <Pressable onPress={() => router.push(`/sleep?date=${date}`)}>
       <Card style={{ padding: 12, gap: 8 }}>
-        <SecLabel right={<Ionicons name="chevron-forward" size={16} color={colors.muted} />}>Heute Nacht</SecLabel>
+        <SecLabel right={<Ionicons name="chevron-forward" size={16} color={colors.muted} />}>Schlaf-Coach · heute Nacht</SecLabel>
         <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-          <Big v={bedtime(data, date)} l="ins Bett" />
+          <Big v={c.bed} l="ins Bett" color={colors.sleep} />
           <Big v={data.sleepSettings.wake.replace(/^0/, '')} l="Wecker" />
-          <Big v={formatHm(need.total)} l="Schlafbedarf" />
+          <Big v={formatHm(c.total)} l="Schlafbedarf" />
         </View>
+        {isToday && c.until > 0 && c.until < 6 * 60 && (
+          <Text style={[styles.text, { textAlign: 'center', fontWeight: '600', color: colors.sleep }]}>Noch {formatHm(c.until)} bis zur Schlafenszeit</Text>
+        )}
+        <Text style={[styles.muted, { fontSize: 12 }]}>{c.reasons.join(' · ')}</Text>
+        {c.tips.slice(0, 2).map((t) => (
+          <Text key={t} style={[styles.text, { fontSize: 13 }]}>• {t}</Text>
+        ))}
       </Card>
     </Pressable>
   );
@@ -296,7 +325,21 @@ function DashRow({ id, date, last, data }: { id: string; date: string; last: boo
 
 function PlanTeaser() {
   const { data } = useStore();
+  const today = plannedToday(data).filter((x) => x.kind !== 'notiz');
   const s = nextSession(data.runPlan, data.workouts);
+  if (today.length)
+    return (
+      <Pressable onPress={() => router.push('/calendar')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+          <Ionicons name="calendar" size={24} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.text, { fontWeight: '700' }]}>Heute geplant: {today.map((x) => x.title).join(', ')}</Text>
+            <Text style={[styles.muted, { fontSize: 13 }]} numberOfLines={2}>{today[0].note ?? 'Im Kalender verschieben oder starten'}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Card>
+      </Pressable>
+    );
   if (!s) return null;
   return (
     <Pressable onPress={() => router.push('/runplan')}>
@@ -399,6 +442,7 @@ function Food({ date }: { date: string }) {
         </View>
         <ProgressBar value={kcal} max={data.goals.kcal} />
         <Text style={[styles.muted, { fontSize: 12 }]}>Eiweiß {Math.round(protein)} / {data.goals.protein} g</Text>
+        <Text style={[styles.text, { fontSize: 13, fontWeight: '600' }]}>{energyLine(data, date).text}</Text>
       </Card>
     </Pressable>
   );

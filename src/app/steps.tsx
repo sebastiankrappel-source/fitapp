@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
@@ -86,6 +87,7 @@ export default function StepsScreen() {
       )}
 
       <SectionTitle>Aus Apple Health importieren</SectionTitle>
+      <Text style={[styles.text, { color: colors.primary }]} onPress={() => router.push('/zepp')}>Du hast eine Amazfit-Uhr? Zum Zepp-Import ›</Text>
       <Text style={styles.muted}>Übernommen werden Schritte, Schlaf (mit Phasen), Ruhepuls, HRV, Gewicht und Periode.</Text>
       <Card>
         <Text style={styles.text}>So geht’s auf dem iPhone:</Text>

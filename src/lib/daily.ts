@@ -250,4 +250,5 @@ export const HOME_SECTIONS: Record<string, string> = {
   muskeln: 'Muskeln vom Vortag',
   essen: 'Ernährung',
   letzte: 'Letzte Trainings',
+  genuss: 'Koffein und Alkohol',
 };

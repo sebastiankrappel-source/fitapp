@@ -325,11 +325,15 @@ function altAt(series: Point[], km: number) {
   return series[series.length - 1].y;
 }
 
-/** Energie-Mehraufwand bergauf/bergab (Minetti 2002), 1 = flach */
+/**
+ * Mehraufwand bergauf/bergab gegenüber flach (1 = flach). Kurve nach dem Prinzip, das auch Strava
+ * für GAP nutzt (aus Puls-Daten vieler Läufer abgeleitet): bergauf teurer, leicht bergab etwas leichter,
+ * steil bergab wieder anstrengender.
+ */
 export function gradeFactor(g: number) {
-  const i = Math.max(-0.3, Math.min(0.3, g));
-  const c = 155.4 * i ** 5 - 30.4 * i ** 4 - 43.3 * i ** 3 + 46.3 * i ** 2 + 19.5 * i + 3.6;
-  return c / 3.6;
+  const x = Math.max(-30, Math.min(30, g * 100));
+  const f = 0.98462 + 0.030266 * x + 0.0018814 * x ** 2 - 3.3882e-6 * x ** 3 - 4.5704e-7 * x ** 4;
+  return f / 0.98462;
 }
 
 /**
@@ -340,7 +344,8 @@ export function gradeAdjusted(track: TrackPoint[], series: Point[]) {
   if (series.length < 2) return null;
   const cum = cumulativeDistance(track);
   let flat = 0;
-  const perKm: { real: number; flat: number }[] = [];
+  const perKm: { real: number; flat: number; rise: number }[] = [];
+  let upM = 0, downM = 0, flatM = 0;
   for (let i = 1; i < track.length; i++) {
     const d = cum[i] - cum[i - 1];
     if (d <= 0) continue;
@@ -348,14 +353,56 @@ export function gradeAdjusted(track: TrackPoint[], series: Point[]) {
     const g = (altAt(series, mid + 0.025) - altAt(series, mid - 0.025)) / 50;
     const f = d * gradeFactor(g);
     flat += f;
+    if (g >= 0.03) upM += d;
+    else if (g <= -0.03) downM += d;
+    else flatM += d;
     const k = Math.floor(cum[i - 1] / 1000);
-    perKm[k] = perKm[k] ?? { real: 0, flat: 0 };
+    perKm[k] = perKm[k] ?? { real: 0, flat: 0, rise: 0 };
     perKm[k].real += d;
     perKm[k].flat += f;
+    perKm[k].rise += g * d;
   }
   const real = cum[cum.length - 1];
   if (real < 500) return null;
-  return { ratio: flat / real, perKm: Array.from(perKm, (k) => (k && k.real > 0 ? k.flat / k.real : 1)) };
+  // steilstes Stück über 200 m
+  let steep = 0, steepAt = 0;
+  const totalKm = real / 1000;
+  for (let km = 0; km + 0.2 <= totalKm; km += 0.05) {
+    const g = (altAt(series, km + 0.2) - altAt(series, km)) / 200;
+    if (g > steep) { steep = g; steepAt = km; }
+  }
+  return {
+    ratio: flat / real,
+    perKm: Array.from(perKm, (k) => (k && k.real > 0 ? k.flat / k.real : 1)),
+    /** Ø Steigung pro km (0.05 = 5 %) */
+    gradeKm: Array.from(perKm, (k) => (k && k.real > 0 ? k.rise / k.real : 0)),
+    /** Anteil der Strecke bergauf / flach / bergab (ab ±3 %) */
+    share: { up: upM / real, flat: flatM / real, down: downM / real },
+    steepest: steep >= 0.02 ? { grade: steep, km: steepAt } : null,
+  };
+}
+
+/**
+ * Steigung jetzt (für die Live-Anzeige): Höhenunterschied über die letzten ~150 m.
+ * GPS-Höhe ist ungenau, daher Mittel aus mehreren Punkten an beiden Enden. null = zu wenig Daten.
+ */
+export function liveGrade(track: TrackPoint[], span = 150) {
+  if (track.length < 8) return null;
+  const pts: { d: number; alt: number }[] = [];
+  let d = 0;
+  for (let i = track.length - 1; i > 0 && d < span + 60; i--) {
+    const p = track[i];
+    if (p.alt !== undefined && p.alt !== null) pts.push({ d, alt: p.alt as number });
+    d += haversine(track[i - 1], p);
+  }
+  if (d < span * 0.6 || pts.length < 8) return null;
+  const n = Math.max(3, Math.floor(pts.length / 4));
+  const near = pts.slice(0, n), far = pts.slice(-n);
+  const avg = (a: { d: number; alt: number }[], k: 'd' | 'alt') => a.reduce((s, x) => s + x[k], 0) / a.length;
+  const run = avg(far, 'd') - avg(near, 'd');
+  if (run < 50) return null;
+  const g = (avg(near, 'alt') - avg(far, 'alt')) / run;
+  return Math.max(-0.3, Math.min(0.3, g));
 }
 
 /** Effizienz: Meter pro Herzschlag (Tempo geteilt durch Puls). Steigt der Wert bei gleicher Belastung, wirst du fitter. */

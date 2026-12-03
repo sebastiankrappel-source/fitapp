@@ -275,3 +275,37 @@ export async function shareYearImage(opts: { year: number; stats: [string, strin
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Weg über mehrere Punkte (Rundkurs) */
+export async function routeVia(pts: LL[], mode: 'foot' | 'bike'): Promise<LL[]> {
+  const coords = pts.map((p) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+  const res = await fetch(`https://routing.openstreetmap.de/routed-${mode}/route/v1/driving/${coords}?overview=full&geometries=geojson`);
+  if (!res.ok) throw new Error('Der Routenplaner ist gerade nicht erreichbar.');
+  const c: [number, number][] | undefined = (await res.json())?.routes?.[0]?.geometry?.coordinates;
+  if (!c?.length) throw new Error('Kein Weg gefunden.');
+  return c.map(([lon, lat]) => ({ lat, lon }));
+}
+
+/** Punkt in Entfernung (m) und Richtung (Grad) */
+export function offset(p: LL, m: number, deg: number): LL {
+  const r = (deg * Math.PI) / 180;
+  return { lat: p.lat + (m * Math.cos(r)) / 111320, lon: p.lon + (m * Math.sin(r)) / (111320 * Math.cos((p.lat * Math.PI) / 180)) };
+}
+
+/** Rundkurs ab start mit etwa `meters` Länge in Richtung `deg` vorschlagen */
+export async function loopSuggestion(start: LL, meters: number, deg: number, mode: 'foot' | 'bike' = 'foot') {
+  const make = (radius: number) => {
+    const center = offset(start, radius, deg);
+    // drei Punkte auf dem Kreis, der durch den Start geht
+    return [start, ...[100, 180, 260].map((a) => offset(center, radius, deg + a)), start];
+  };
+  let radius = (meters / (2 * Math.PI)) * 0.8;
+  let line = await routeVia(make(radius), mode);
+  let d = lineDistance(line);
+  if (Math.abs(d - meters) / meters > 0.15) {
+    radius *= meters / d;
+    line = await routeVia(make(radius), mode);
+    d = lineDistance(line);
+  }
+  return { line, dist: d };
+}

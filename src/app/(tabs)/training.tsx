@@ -124,7 +124,24 @@ export default function TrainingScreen() {
         </Pressable>
       </View>
 
+      <Pressable onPress={() => router.push('/calendar')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+          <Ionicons name="calendar-outline" size={24} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.text, { fontWeight: '700' }]}>Trainingskalender</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Woche planen, Einheiten verschieben</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Card>
+      </Pressable>
       <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Pressable style={{ flex: 1 }} onPress={() => router.push('/route-ideas')}>
+          <Card style={{ padding: 12, gap: 6 }}>
+            <Ionicons name="compass-outline" size={22} color={colors.primary} />
+            <Text style={[styles.text, { fontWeight: '700' }]}>Runden-Vorschläge</Text>
+            <Text style={[styles.muted, { fontSize: 12 }]}>Rundkurs in der Nähe nach Wunschlänge</Text>
+          </Card>
+        </Pressable>
         <Pressable style={{ flex: 1 }} onPress={() => router.push('/routes')}>
           <Card style={{ padding: 12, gap: 6 }}>
             <Ionicons name="git-branch-outline" size={22} color={colors.primary} />
