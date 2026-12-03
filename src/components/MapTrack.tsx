@@ -94,6 +94,9 @@ export const MapTrack = memo(function MapTrack({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const drag = useRef({ x: 0, y: 0, moved: false });
   const view = useRef<{ left: number; top: number; z: number } | null>(null);
+  const [anchor, setAnchor] = useState<LL | null>(null);
+  const anchorRef = useRef<LL | null>(null);
+  const followRef = useRef<LL | null>(null);
   const { data, update } = useStore();
   const layer = LAYERS[data.mapLayer] ?? LAYERS.karte;
   const own = useMemo(() => (track.length ? track : here ? [{ ...here, t: 0, seg: 0 }] : []), [track, here?.lat, here?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,7 +125,11 @@ export const MapTrack = memo(function MapTrack({
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
-      onPanResponderGrant: () => (drag.current.moved = false),
+      onPanResponderGrant: () => {
+        drag.current.moved = false;
+        // Beim Verschieben bleibt die Karte stehen, statt weiter der Position zu folgen
+        if (interactiveRef.current && followRef.current && !anchorRef.current) setAnchor(followRef.current);
+      },
       onPanResponderMove: (_, g) => {
         if (Math.abs(g.dx) + Math.abs(g.dy) > 6) drag.current.moved = true;
         if (interactiveRef.current) setPan({ x: drag.current.x + g.dx, y: drag.current.y + g.dy });
@@ -145,9 +152,24 @@ export const MapTrack = memo(function MapTrack({
     drag.current.x = 0;
     drag.current.y = 0;
     setPan({ x: 0, y: 0 });
+    setAnchor(null);
   }, [resetKey]);
+  // Zoom von außen: Verschiebung mitskalieren, damit derselbe Ort in der Mitte bleibt
+  const lastZoom = useRef(zoomDelta ?? 0);
+  useEffect(() => {
+    if (zoomDelta === undefined) return;
+    const f = 2 ** (zoomDelta - lastZoom.current);
+    lastZoom.current = zoomDelta;
+    if (f === 1) return;
+    drag.current.x *= f;
+    drag.current.y *= f;
+    setPan({ x: drag.current.x, y: drag.current.y });
+  }, [zoomDelta]);
   const zd = zoomDelta ?? dz;
-  const followAt = follow && own.length ? own[own.length - 1] : null;
+  const liveAt = follow && own.length ? own[own.length - 1] : null;
+  const followAt = anchor ?? liveAt;
+  followRef.current = liveAt;
+  anchorRef.current = anchor;
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
 
