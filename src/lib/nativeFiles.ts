@@ -8,3 +8,7 @@ export async function shareFile(_name: string, _content: string | Uint8Array, _m
 export async function pickTextFile(_types: string[]): Promise<string | null> {
   throw new Error('Nur in der iPhone-App verfügbar.');
 }
+
+export async function pickPhotoNative(_maxPx: number): Promise<{ base64: string; mime: string; preview: string } | null> {
+  throw new Error('Nur in der iPhone-App verfügbar.');
+}

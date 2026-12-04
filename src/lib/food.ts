@@ -1,5 +1,9 @@
 // Lebensmittel suchen (Open Food Facts, kostenlos und offen), Barcode lesen, Foto verkleinern.
 
+import { Platform } from 'react-native';
+
+import { pickPhotoNative } from './nativeFiles';
+
 export type Food = { name: string; brand?: string; kcal: number; protein: number; carbs: number; fat: number; fiber: number; serving?: number };
 
 type OffProduct = { product_name?: string; product_name_de?: string; brands?: string; serving_quantity?: number | string; nutriments?: Record<string, number> };
@@ -63,6 +67,7 @@ export function splitSpoken(text: string) {
 
 /** Foto wählen oder aufnehmen und auf max. 1024 px verkleinern (als Base64-JPEG) */
 export function pickPhoto(): Promise<{ base64: string; mime: string; preview: string } | null> {
+  if (Platform.OS !== 'web') return pickPhotoNative(1024);
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';

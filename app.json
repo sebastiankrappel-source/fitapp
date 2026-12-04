@@ -77,7 +77,7 @@
         "expo-image-picker",
         {
           "photosPermission": "FitApp hängt Fotos an deine Trainings an.",
-          "cameraPermission": false,
+          "cameraPermission": "FitApp fotografiert dein Essen für die Kalorien-Schätzung.",
           "microphonePermission": false
         }
       ],

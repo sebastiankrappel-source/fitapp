@@ -148,7 +148,7 @@ export default function FoodAddScreen() {
         <Card>
           <Text style={styles.text}>Fotografiere deinen Teller. Gemini schätzt, was darauf ist und wie viel.</Text>
           {photo && <Image source={{ uri: photo }} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 12 }} resizeMode="cover" />}
-          <Button title={busy ? 'Erkenne …' : 'Foto aufnehmen oder wählen'} icon="camera-outline" onPress={doPhoto} disabled={busy || Platform.OS !== 'web'} />
+          <Button title={busy ? 'Erkenne …' : 'Foto aufnehmen oder wählen'} icon="camera-outline" onPress={doPhoto} disabled={busy} />
           {!data.geminiKey && <Button title="Gemini-Schlüssel einrichten" small variant="ghost" onPress={() => router.push('/ai-key')} />}
         </Card>
       )}
