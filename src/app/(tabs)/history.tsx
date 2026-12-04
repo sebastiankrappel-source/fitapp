@@ -8,7 +8,6 @@ import { ShowMore } from '@/components/Daily';
 import { PhotoThumb } from '@/components/Photos';
 import { SportIcon } from '@/components/SportIcon';
 import { actionSheet, removeWithUndo, SwipeRow } from '@/components/feedback';
-import { tap } from '@/components/motion';
 import { Button, Card, Chip, colors, EmptyState, NumberField, ProgressBar, Screen, Segmented, styles, Pager } from '@/components/ui';
 import { activeSeconds, bestEfforts, distanceOf, hrStats } from '@/lib/analysis';
 import { dateKey, fmt, formatDuration, formatPace } from '@/lib/format';
@@ -86,8 +85,7 @@ const WorkoutCard = memo(function WorkoutCard({ w, pr }: { w: Workout; pr?: stri
       { label: 'Löschen', icon: 'trash-outline', destructive: true, onPress: remove },
     ]);
   return (
-    <SwipeRow onDelete={remove}>
-    <Pressable onPress={() => router.push(`/workout/${w.id}`)} onLongPress={more} delayLongPress={450} style={({ pressed }) => tap(pressed, 0.985)}>
+    <SwipeRow onDelete={remove} onPress={() => router.push(`/workout/${w.id}`)} onLongPress={more}>
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
         {(w.track.length > 10 || !!w.photos?.length) && (
           <View style={{ backgroundColor: colors.bg, flexDirection: 'row' }}>
@@ -120,7 +118,6 @@ const WorkoutCard = memo(function WorkoutCard({ w, pr }: { w: Workout; pr?: stri
           {pr && <Text style={{ fontSize: 12, fontWeight: '700', color: colors.warn }}>🏆 {pr}</Text>}
         </View>
       </Card>
-    </Pressable>
     </SwipeRow>
   );
 });

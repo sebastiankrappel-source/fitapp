@@ -89,17 +89,23 @@ export function BottomSheet({ open, onClose, title, children, dark, scroll = tru
       onPanResponderTerminate: () => setDy(0),
     }),
   ).current;
+  // Ein Blatt, das durch langes Drücken aufgeht, nicht gleich beim Loslassen wieder schließen
+  const openedAt = useRef(0);
   useEffect(() => {
     if (!open) setDy(0);
+    else openedAt.current = Date.now();
   }, [open]);
   if (!open) return null;
+  const backdrop = () => {
+    if (Date.now() - openedAt.current > 450) onClose();
+  };
   const bg = dark ? '#141414' : colors.card;
   const fg = dark ? '#FFFFFF' : colors.text;
   const handle = dark ? '#48484A' : colors.border;
   const Body = scroll ? ScrollView : View;
   return (
     <View style={{ position: 'fixed' as 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 2000 }}>
-      <Pressable onPress={onClose} accessibilityLabel="Schließen" style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' }, anim.fadeIn]} />
+      <Pressable onPress={backdrop} accessibilityLabel="Schließen" style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' }, anim.fadeIn]} />
       <View
         style={[
           { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%', backgroundColor: bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 8, maxWidth: 640, marginHorizontal: 'auto' } as ViewStyle,
@@ -304,8 +310,47 @@ export function Skeleton({ height = 16, width = '100%', radius = 8, style }: { h
  * Listeneintrag, den man nach links wischt: dahinter erscheinen „Bearbeiten“ und „Löschen“.
  * Ganz durchgewischt = sofort löschen.
  */
-export function SwipeRow({ children, onDelete, onEdit, radius = 16 }: { children: ReactNode; onDelete?: () => void; onEdit?: () => void; radius?: number }) {
+export function SwipeRow({ children, onDelete, onEdit, onPress, onLongPress, radius = 16 }: {
+  children: ReactNode;
+  onDelete?: () => void;
+  onEdit?: () => void;
+  /** Antippen (z. B. öffnen) */
+  onPress?: () => void;
+  /** Lange drücken (Schnellaktionen) – funktioniert mit Finger und Maus */
+  onLongPress?: () => void;
+  radius?: number;
+}) {
   const [x, setX] = useState(0);
+  const fired = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startXY = useRef({ x: 0, y: 0 });
+  const fire = () => {
+    if (fired.current || !onLongPress) return;
+    fired.current = true;
+    onLongPress();
+  };
+  const clear = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  type T = { nativeEvent: { touches?: { pageX: number; pageY: number }[] } };
+  const touchProps = (onLongPress
+    ? {
+        onTouchStart: (e: T) => {
+          fired.current = false;
+          const t = e.nativeEvent.touches?.[0];
+          if (t) startXY.current = { x: t.pageX, y: t.pageY };
+          clear();
+          timer.current = setTimeout(fire, 480);
+        },
+        onTouchMove: (e: T) => {
+          const t = e.nativeEvent.touches?.[0];
+          if (t && Math.abs(t.pageX - startXY.current.x) + Math.abs(t.pageY - startXY.current.y) > 10) clear();
+        },
+        onTouchEnd: clear,
+        onTouchCancel: clear,
+      }
+    : {}) as object;
   const [w, setW] = useState(0);
   const [dragging, setDragging] = useState(false);
   const base = useRef(0);
@@ -347,7 +392,7 @@ export function SwipeRow({ children, onDelete, onEdit, radius = 16 }: { children
   };
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: radius, overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row', width: Math.max(open, -x) }}>
+      {x < 0 && <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row', width: Math.max(open, -x) }}>
         {onEdit && (
           <Pressable onPress={() => { close(); onEdit(); }} style={{ flex: 1, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', gap: 2 }} accessibilityLabel="Bearbeiten">
             <Ionicons name="create-outline" size={22} color="#fff" />
@@ -360,11 +405,14 @@ export function SwipeRow({ children, onDelete, onEdit, radius = 16 }: { children
             <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Löschen</Text>
           </Pressable>
         )}
-      </View>
+      </View>}
       <View
         {...pan.panHandlers}
+        {...touchProps}
         style={
           {
+            userSelect: 'none',
+            WebkitTouchCallout: 'none',
             transform: [{ translateX: x }],
             transitionProperty: dragging ? 'none' : 'transform',
             transitionDuration: '220ms',
@@ -373,7 +421,21 @@ export function SwipeRow({ children, onDelete, onEdit, radius = 16 }: { children
           } as ViewStyle
         }
       >
-        {children}
+        {onPress ? (
+          <Pressable
+            onPress={() => {
+              if (!fired.current && x === 0) onPress();
+              fired.current = false;
+            }}
+            onLongPress={fire}
+            delayLongPress={480}
+            style={({ pressed }) => tap(pressed, 0.985)}
+          >
+            {children}
+          </Pressable>
+        ) : (
+          children
+        )}
       </View>
     </View>
   );

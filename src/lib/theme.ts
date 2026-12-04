@@ -39,11 +39,11 @@ const LIGHT = {
 };
 
 const DARK: typeof LIGHT = {
-  bg: '#0F1115',
-  card: '#1A1D23',
+  bg: '#0B0C10',
+  card: '#16181E',
   text: '#F2F3F5',
   muted: '#A3A9B4',
-  border: '#2B2F37',
+  border: '#252930',
   primary: '#8C86FF',
   primarySoft: '#272A4D',
   primaryText: '#C9C6FF',
@@ -52,8 +52,8 @@ const DARK: typeof LIGHT = {
   successSoft: '#163323',
   danger: '#F87171',
   dangerSoft: '#3A1F22',
-  seg: '#23262D',
-  segOn: '#3A3F49',
+  seg: '#1F2229',
+  segOn: '#353A45',
   hi: '#E5484D',
   hi2: '#9C5A60',
   hi2Soft: '#3A2629',

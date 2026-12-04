@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CountText } from '@/components/motion';
 import { plannedToday } from '@/lib/schedule';
 import { overtraining } from '@/lib/overtraining';
 import { sleepCoach } from '@/lib/coach';
@@ -99,15 +100,15 @@ function Rings({ date }: { date: string }) {
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
       {item('Schlaf', '/sleep',
         <Ring fraction={(sl?.score ?? 0) / 100} color={colors.sleep}>
-          <Text style={ringNum}>{sl ? `${sl.score} %` : '–'}</Text>
+          {sl ? <CountText value={sl.score} suffix=" %" style={ringNum} /> : <Text style={ringNum}>–</Text>}
         </Ring>)}
       {item('Erholung', '/recovery',
         <Ring fraction={(rec?.score ?? 0) / 100} color={scoreColor(rec?.score ?? null)}>
-          <Text style={ringNum}>{rec?.score != null ? `${rec.score} %` : rec ? '…' : '–'}</Text>
+          {rec?.score != null ? <CountText value={rec.score} suffix=" %" style={ringNum} /> : <Text style={ringNum}>{rec ? '…' : '–'}</Text>}
         </Ring>)}
       {item('Belastung', '/strain',
         <Ring fraction={strain / 21} target={target / 21} color={colors.strain}>
-          <Text style={[ringNum, { lineHeight: 26 }]}>{fmt(strain)}</Text>
+          <CountText value={strain} decimals={1} style={[ringNum, { lineHeight: 26 }]} />
           <Text style={{ fontSize: 10, color: colors.muted }}>von 21</Text>
         </Ring>)}
     </View>
