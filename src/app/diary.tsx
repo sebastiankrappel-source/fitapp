@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { toast } from '@/components/feedback';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -54,6 +55,7 @@ function Entry({ date }: { date: string }) {
 
   const save = () => {
     update((d) => ({ ...d, diary: { ...d.diary, [date]: { answers, note: note.trim() || undefined, summary: summary || undefined } } }));
+    toast('Tagebuch gespeichert');
     router.back();
   };
 

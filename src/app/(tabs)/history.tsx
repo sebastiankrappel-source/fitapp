@@ -7,6 +7,8 @@ import { RouteShape } from '@/components/charts';
 import { ShowMore } from '@/components/Daily';
 import { PhotoThumb } from '@/components/Photos';
 import { SportIcon } from '@/components/SportIcon';
+import { actionSheet, removeWithUndo, SwipeRow } from '@/components/feedback';
+import { tap } from '@/components/motion';
 import { Button, Card, Chip, colors, EmptyState, NumberField, ProgressBar, Screen, Segmented, styles, Pager } from '@/components/ui';
 import { activeSeconds, bestEfforts, distanceOf, hrStats } from '@/lib/analysis';
 import { dateKey, fmt, formatDuration, formatPace } from '@/lib/format';
@@ -74,8 +76,18 @@ const WorkoutCard = memo(function WorkoutCard({ w, pr }: { w: Workout; pr?: stri
   stats.push([formatDuration(secs), 'Zeit']);
   if (SPORTS[w.type].sets) stats.push([`${fmt(workoutVolume(w))} kg`, 'bewegt']);
   if (hr && stats.length < 4) stats.push([`${hr.avg}`, 'Ø Puls']);
+  const { update } = useStore();
+  const remove = () => removeWithUndo('Training gelöscht', update, (d) => ({ ...d, workouts: d.workouts.filter((x) => x.id !== w.id) }));
+  const more = () =>
+    actionSheet(w.name, [
+      { label: 'Öffnen', icon: 'open-outline', onPress: () => router.push(`/workout/${w.id}`) },
+      ...(w.track.length > 1 ? [{ label: 'Karte groß anzeigen', icon: 'map-outline' as const, onPress: () => router.push(`/map/${w.id}`) }] : []),
+      ...(!SPORTS[w.type].sets ? [{ label: 'Nochmal starten', icon: 'play-outline' as const, onPress: () => router.push(`/start/${w.type}`) }] : []),
+      { label: 'Löschen', icon: 'trash-outline', destructive: true, onPress: remove },
+    ]);
   return (
-    <Pressable onPress={() => router.push(`/workout/${w.id}`)}>
+    <SwipeRow onDelete={remove}>
+    <Pressable onPress={() => router.push(`/workout/${w.id}`)} onLongPress={more} delayLongPress={450} style={({ pressed }) => tap(pressed, 0.985)}>
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
         {(w.track.length > 10 || !!w.photos?.length) && (
           <View style={{ backgroundColor: colors.bg, flexDirection: 'row' }}>
@@ -109,6 +121,7 @@ const WorkoutCard = memo(function WorkoutCard({ w, pr }: { w: Workout; pr?: stri
         </View>
       </Card>
     </Pressable>
+    </SwipeRow>
   );
 });
 

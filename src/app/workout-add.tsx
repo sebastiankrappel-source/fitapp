@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { toast } from '@/components/feedback';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -39,6 +40,7 @@ export default function WorkoutAddScreen() {
         ...(km > 0 ? { manualKm: km } : {}),
       }],
     }));
+    toast('Training gespeichert');
     router.replace(`/workout/${id}`);
   };
   return (

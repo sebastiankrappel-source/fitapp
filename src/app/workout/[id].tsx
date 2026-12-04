@@ -16,7 +16,6 @@ import {
   Button,
   Card,
   colors,
-  confirmDelete,
   EmptyState,
   ProgressBar,
   Screen,
@@ -48,6 +47,7 @@ import {
 import { workoutStrain } from '@/lib/daily';
 import { dateKey, fmt, formatDay, formatDuration, formatKm, formatPace } from '@/lib/format';
 import { currentVo2, predictTime, vo2FromWorkout } from '@/lib/fitness';
+import { removeWithUndo } from '@/components/feedback';
 import { leaderboard, segmentEffort, shareImage, thin, toPair } from '@/lib/geo';
 import { SPORTS } from '@/lib/sports';
 import { newId, useStore, Workout } from '@/lib/store';
@@ -120,11 +120,10 @@ export default function WorkoutAnalysisScreen() {
   const change = (fn: (x: Workout) => Workout) =>
     update((d) => ({ ...d, workouts: d.workouts.map((x) => (x.id === id ? fn(x) : x)) }));
 
-  const remove = () =>
-    confirmDelete('Training löschen?', 'Das Training wird endgültig gelöscht.', () => {
-      router.back();
-      update((d) => ({ ...d, workouts: d.workouts.filter((x) => x.id !== id) }));
-    });
+  const remove = () => {
+    router.back();
+    removeWithUndo('Training gelöscht', update, (d) => ({ ...d, workouts: d.workouts.filter((x) => x.id !== id) }));
+  };
 
   const saveRoute = () => {
     const pts = thin(w.track, 300);

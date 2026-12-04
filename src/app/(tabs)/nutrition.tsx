@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import { ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { removeWithUndo, SwipeRow, toast } from '@/components/feedback';
+
 import { ShowMore } from '@/components/Daily';
 import { MicButton } from '@/components/Mic';
 import { EnergyCard } from '@/components/Energy';
@@ -50,6 +52,7 @@ export default function NutritionScreen() {
   const addMeal = (m: MealForm) => {
     if (!m.name.trim()) return;
     update((d) => ({ ...d, meals: [...d.meals, { ...m, name: m.name.trim(), id: newId(), date: day }] }));
+    toast(`${m.name.trim()} eingetragen`);
   };
 
   const setGoal = (key: keyof Goals, value: number) => update((d) => ({ ...d, goals: { ...d.goals, [key]: value } }));
@@ -170,7 +173,8 @@ export default function NutritionScreen() {
       ) : (
         <Card>
           <ShowMore items={meals} first={8} render={(m) => (
-            <View key={m.id} style={styles.row}>
+            <SwipeRow key={m.id} radius={10} onDelete={() => removeWithUndo(`${m.name} gelöscht`, update, (d) => ({ ...d, meals: d.meals.filter((x) => x.id !== m.id) }))}>
+            <View style={[styles.row, { backgroundColor: colors.card, paddingVertical: 4 }]}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.text}>{m.name}</Text>
                 <Text style={[styles.muted, { fontSize: 12 }]}>
@@ -181,9 +185,10 @@ export default function NutritionScreen() {
               <IconButton
                 icon="close"
                 size={18}
-                onPress={() => update((d) => ({ ...d, meals: d.meals.filter((x) => x.id !== m.id) }))}
+                onPress={() => removeWithUndo(`${m.name} gelöscht`, update, (d) => ({ ...d, meals: d.meals.filter((x) => x.id !== m.id) }))}
               />
             </View>
+            </SwipeRow>
           )} />
         </Card>
       )}

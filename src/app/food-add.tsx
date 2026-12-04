@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { toast } from '@/components/feedback';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Platform, Text, View } from 'react-native';
 
@@ -111,6 +112,7 @@ export default function FoodAddScreen() {
       ...d,
       meals: [...d.meals, ...chosen.map((r) => ({ id: newId(), date, name: `${r.name} (${r.grams} g)`, grams: r.grams, ...valuesOf(r) }))],
     }));
+    toast(chosen.length > 1 ? `${chosen.length} Lebensmittel eingetragen` : 'Essen eingetragen');
     router.back();
   };
 

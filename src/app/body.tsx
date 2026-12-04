@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from '@/components/feedback';
 import { Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
@@ -38,6 +39,7 @@ export default function BodyScreen() {
       };
     });
     setSaved(true);
+    toast('Gespeichert');
   };
 
   const series =

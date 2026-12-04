@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { toast } from '@/components/feedback';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
@@ -176,6 +177,7 @@ function SleepForm({ date, onDone }: { date: string; onDone: () => void }) {
         date, start: st.toISOString(), end: e.toISOString(), asleepMin: Math.round(total - awake), awakeMin: awake || undefined, source: 'manual' as const,
       }].sort((x, y) => x.date.localeCompare(y.date)),
     }));
+    toast('Schlaf gespeichert');
     onDone();
   };
   return (
