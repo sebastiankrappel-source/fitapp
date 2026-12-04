@@ -17,7 +17,8 @@ type AskEv = { kind: 'ask'; id: number; title: string; message?: string; ok: str
 export type SheetAction = { label: string; icon?: IconName; destructive?: boolean; onPress: () => void };
 type ActionsEv = { kind: 'actions'; id: number; title?: string; actions: SheetAction[] };
 type CelebrateEv = { kind: 'celebrate'; id: number; title: string; sub?: string; icon?: IconName };
-type Ev = ToastEv | AskEv | ActionsEv | CelebrateEv;
+type CustomEv = { kind: 'custom'; id: number; title?: string; content: ReactNode; dark?: boolean };
+type Ev = ToastEv | AskEv | ActionsEv | CelebrateEv | CustomEv;
 type EvIn = Ev extends infer E ? (E extends Ev ? Omit<E, 'id'> : never) : never;
 
 let listener: ((e: Ev) => void) | null = null;
@@ -38,6 +39,11 @@ export function ask(o: { title: string; message?: string; ok: string; cancel?: s
 }
 
 /** Auswahl von Schnellaktionen (lange drücken, Plus-Knopf) */
+/** Eigenes Blatt (z. B. Kartentypen) über allem anzeigen, auch wenn der Auslöser in einem kleinen Kasten sitzt */
+export function openSheet(title: string | undefined, content: ReactNode, dark?: boolean) {
+  emit({ kind: 'custom', title, content, dark });
+}
+
 export function actionSheet(title: string | undefined, actions: SheetAction[]) {
   emit({ kind: 'actions', title, actions });
 }
@@ -143,6 +149,7 @@ export function FeedbackHost() {
   const [askEv, setAsk] = useState<AskEv | null>(null);
   const [actions, setActions] = useState<ActionsEv | null>(null);
   const [party, setParty] = useState<CelebrateEv | null>(null);
+  const [custom, setCustom] = useState<CustomEv | null>(null);
 
   useEffect(() => {
     listener = (e) => {
@@ -151,6 +158,7 @@ export function FeedbackHost() {
         setTimeout(() => setToasts((t) => t.filter((x) => x.id !== e.id)), e.ms);
       } else if (e.kind === 'ask') setAsk(e);
       else if (e.kind === 'actions') setActions(e);
+      else if (e.kind === 'custom') setCustom(e);
       else {
         setParty(e);
         setTimeout(() => setParty((p) => (p?.id === e.id ? null : p)), 3200);
@@ -217,6 +225,9 @@ export function FeedbackHost() {
         )}
       </BottomSheet>
 
+      <BottomSheet open={!!custom} onClose={() => setCustom(null)} title={custom?.title} dark={custom?.dark}>
+        {custom?.content}
+      </BottomSheet>
       <BottomSheet open={!!actions} onClose={() => setActions(null)} title={actions?.title} scroll={false}>
         {actions && (
           <View style={{ gap: 4 }}>

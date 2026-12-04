@@ -13,7 +13,8 @@ import { saveWorkoutToHealth } from './health';
 import { endLive, showLive } from './liveActivity';
 import { formatDuration, formatKm, formatPace } from './format';
 import { useSensors } from './sensors';
-import { speak, spokenDuration } from './speak';
+import { announceEvery, announceSay, announceText } from './announce';
+import { speak } from './speak';
 import { SPORTS } from './sports';
 import { announceStep, KIND_LABEL, workNumber } from './intervals';
 import { HrSample, IntervalStep, Plan, SportType, TrackPoint, useStore, Workout } from './store';
@@ -68,9 +69,11 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   // Für Auto-Pause und Ansagen
   const segRef = useRef(0);
   const lastFixAt = useRef(0);
+  const lastCad = useRef({ at: 0, spm: 0 });
   const probe = useRef<{ at: number; lat: number; lon: number }[]>([]);
   const lastKm = useRef(0);
   const lastKmAt = useRef(0);
+  const lastKmDist = useRef(0);
   const zoneSince = useRef<{ dir: 0 | 1 | -1; since: number }>({ dir: 0, since: 0 });
   const lastZoneAlert = useRef(0);
   const hrBuffer = useRef<HrSample[]>([]);
@@ -222,7 +225,6 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     const ivStep = w.interval ? w.interval.steps[(w.laps ?? []).length] : undefined;
     const inInterval = !!w.interval && !!ivStep;
 
-    // Auto-Pause: GPS ist frisch, aber du bewegst dich seit 10 s kaum noch
     // nur die letzten 30 s des aktuellen Abschnitts ansehen
     const segPts: TrackPoint[] = [];
     for (let i = track.length - 1; i >= 0; i--) {
@@ -231,10 +233,19 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       if (segPts.length && segPts[0].t - p.t > 0 && track[track.length - 1].t - p.t > 30) break;
       segPts.unshift(p);
     }
-    if (
-      set.autoPause && ivStep?.kind !== 'rest' && segPts.length > 1 && now - lastFixAt.current < 5000 &&
-      segPts[segPts.length - 1].t - segPts[0].t >= 15 && recentSpeed(segPts, 10) < 0.7
-    ) {
+    // Stillstand erkennen (z. B. an der Ampel), nach etwa 5 Sekunden:
+    // a) GPS meldet weiter Punkte, aber du kommst kaum noch vom Fleck
+    // b) das iPhone meldet im Stand keine neuen Punkte mehr, vorher warst du schon langsam,
+    //    und der Bewegungssensor zählt keine Schritte (sonst wäre es nur ein GPS-Loch, z. B. im Wald)
+    const span = segPts.length > 1 ? segPts[segPts.length - 1].t - segPts[0].t : 0;
+    const fresh = now - lastFixAt.current < 4000;
+    const stepping = now - lastCad.current.at < 6000 && lastCad.current.spm > 60;
+    const v6 = speedOver(segPts, 6);
+    const stoodStill = fresh && span >= 8 && v6 !== null && v6 < 0.6;
+    const noFixes =
+      lastFixAt.current > 0 && now - lastFixAt.current > 7000 && now - lastFixAt.current < 120000 &&
+      v6 !== null && v6 < 2.2;
+    if (set.autoPause && ivStep?.kind !== 'rest' && !stepping && (stoodStill || noFixes)) {
       flush();
       probe.current = [];
       changeActive((x) => (x.pausedAt ? x : { ...x, pausedAt: new Date().toISOString(), autoPaused: true }));
@@ -242,18 +253,25 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Ansage bei jedem vollen Kilometer
-    const km = Math.floor(dist / 1000);
-    if (km > lastKm.current) {
-      const split = seconds - lastKmAt.current;
-      lastKm.current = km;
+    // Zwischen-Ansage: alle x km oder alle x Minuten (einstellbar)
+    const ev = announceEvery(set);
+    const mark = ev.unit === 'km' ? Math.floor(dist / (ev.step * 1000)) : Math.floor(seconds / (ev.step * 60));
+    if (mark > lastKm.current) {
+      const segSec = seconds - lastKmAt.current;
+      const segDist = dist - lastKmDist.current;
+      lastKm.current = mark;
       lastKmAt.current = seconds;
+      lastKmDist.current = dist;
       if (set.kmAnnounce && !inInterval) {
         const bpm = sensors.latest.current && now - sensors.latest.current.at < 5000 ? sensors.latest.current.bpm : 0;
-        speak(
-          `${km} Kilometer. Zeit ${spokenDuration(seconds)}. Letzter Kilometer ${spokenDuration(split)}.` +
-            (bpm ? ` Puls ${bpm}.` : ''),
-        );
+        const route = routeRef.current;
+        let routeLeft: number | undefined;
+        if (route && route.length > 1) {
+          let len = 0;
+          for (let i = 1; i < route.length; i++) len += haversineM(route[i - 1], route[i]);
+          routeLeft = Math.max(0, len - dist);
+        }
+        speak(announceText({ say: announceSay(set), pace: SPORTS[w.type].pace, dist, seconds, segDist, segSec, bpm, routeLeft }));
       }
     }
 
@@ -356,6 +374,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       const w = activeRef.current;
       if (!w || w.pausedAt) return;
       setCadence(spm);
+      lastCad.current = { at: Date.now(), spm };
       cadBuffer.current.push({ t: Math.round(activeSeconds(w)), spm });
     }, sensors.demo);
   }, [activeId, useCad, moving, sensors.demo]);
@@ -383,6 +402,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     setSpeed(0);
     lastKm.current = 0;
     lastKmAt.current = 0;
+    lastKmDist.current = 0;
     zoneSince.current = { dir: 0, since: Date.now() };
     lastZoneAlert.current = 0;
     update((d) => ({ ...d, workouts: [...d.workouts, w] }));
@@ -390,15 +410,24 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     else router.push('/record');
   };
 
+  const sayPause = (text: string) => {
+    const w = activeRef.current;
+    const set = dataRef.current.runSettings;
+    if (w && SPORTS[w.type].gps && set.kmAnnounce && announceSay(set).pause) speak(text);
+  };
+
   const pause = () => {
     flush();
+    if (!activeRef.current?.pausedAt) sayPause('Aufnahme pausiert');
     changeActive((w) => (w.pausedAt ? { ...w, autoPaused: undefined } : { ...w, pausedAt: new Date().toISOString() }));
   };
 
-  const resume = () =>
+  const resume = () => {
+    if (activeRef.current?.pausedAt) sayPause('Aufnahme läuft weiter');
     changeActive((w) =>
       w.pausedAt ? { ...w, pausedMs: w.pausedMs + Date.now() - Date.parse(w.pausedAt), pausedAt: undefined, autoPaused: undefined } : w,
     );
+  };
 
   const finish = () => {
     const id = activeRef.current?.id;
@@ -440,6 +469,19 @@ export function useRecorder() {
   const r = useContext(RecorderContext);
   if (!r) throw new Error('useRecorder muss innerhalb von <RecorderProvider> verwendet werden');
   return r;
+}
+
+/** Tempo (m/s) über die letzten `sec` Sekunden, null wenn dafür zu wenige Punkte da sind */
+function speedOver(pts: TrackPoint[], sec: number): number | null {
+  if (pts.length < 2) return null;
+  const last = pts[pts.length - 1];
+  let i = pts.length - 1;
+  while (i > 0 && last.t - pts[i - 1].t <= sec + 2) i--;
+  const dt = last.t - pts[i].t;
+  if (dt < sec - 1) return null;
+  let d = 0;
+  for (let k = i + 1; k < pts.length; k++) d += haversineM(pts[k - 1], pts[k]);
+  return d / dt;
 }
 
 function haversineM(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {

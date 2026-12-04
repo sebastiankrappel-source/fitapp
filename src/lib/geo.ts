@@ -173,36 +173,6 @@ export async function shareImage(opts: { title: string; sub: string; stats: [str
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Karten-Kacheln der Umgebung vorab laden (Service Worker legt sie in den Zwischenspeicher) */
-export async function precacheTiles(center: LL, onProgress: (done: number, total: number) => void) {
-  const urls: string[] = [];
-  for (let z = 12; z <= 16; z++) {
-    const n = 2 ** z;
-    const x = Math.floor(((center.lon + 180) / 360) * n);
-    const r = (center.lat * Math.PI) / 180;
-    const y = Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n);
-    const rad = z <= 13 ? 2 : z === 14 ? 3 : z === 15 ? 4 : 5;
-    for (let dx = -rad; dx <= rad; dx++) for (let dy = -rad; dy <= rad; dy++) urls.push(`https://tile.openstreetmap.org/${z}/${x + dx}/${y + dy}.png`);
-  }
-  let done = 0;
-  const cache = typeof caches !== 'undefined' ? await caches.open('fitapp-bilder') : null;
-  for (let i = 0; i < urls.length; i += 6) {
-    await Promise.all(
-      urls.slice(i, i + 6).map(async (u) => {
-        try {
-          if (cache && !(await cache.match(u))) {
-            const res = await fetch(u, { mode: 'cors' });
-            if (res.ok) await cache.put(u, res);
-          }
-        } catch {}
-        done++;
-      }),
-    );
-    onProgress(done, urls.length);
-  }
-  return urls.length;
-}
-
 /** Teilen-Bild für den Jahresrückblick: alle Wege des Jahres als Heatmap + große Zahlen */
 export async function shareYearImage(opts: { year: number; stats: [string, string][]; lines: string[]; tracks: LL[][]; color: string }) {
   const W = 1080, H = 1920;

@@ -6,7 +6,8 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import { SecLabel } from '@/components/Daily';
 import { MapTrack } from '@/components/MapTrack';
 import { Button, Card, Chip, colors, confirmDelete, EmptyState, Input, Screen, Segmented, styles } from '@/components/ui';
-import { climbOf, LL, leaderboard, lineDistance, precacheTiles, routeBetween, thin, toLL, toPair } from '@/lib/geo';
+import { climbOf, LL, leaderboard, lineDistance, routeBetween, thin, toLL, toPair } from '@/lib/geo';
+import { activeSources, corridor, LAYERS, precacheAreas } from '@/components/mapLayers';
 import { fmt, formatDuration } from '@/lib/format';
 import { newId, useStore } from '@/lib/store';
 
@@ -29,12 +30,15 @@ function RouteList({ onPlan }: { onPlan: () => void }) {
   const [offline, setOffline] = useState<string>();
   const home = data.workouts.slice().reverse().find((w) => w.track.length)?.track[0];
 
-  const saveOffline = async () => {
-    if (!home) return setOffline('Erst nach dem ersten Lauf mit GPS möglich.');
+  const style = LAYERS[data.mapLayer]?.label ?? 'Modern';
+  const save = async (areas: { lat: number; lon: number; r: number }[], what: string) => {
     setOffline('Lade Karten …');
-    const n = await precacheTiles(home, (d, t) => setOffline(`Lade Karten … ${Math.round((d / t) * 100)} %`));
-    setOffline(`${n} Kartenstücke rund um deinen Startpunkt gespeichert. Sie funktionieren jetzt auch ohne Netz.`);
+    const r = await precacheAreas(areas, activeSources(data.mapLayer, data.mapOverlays), (d, t) => setOffline(`Lade Karten … ${Math.round((d / t) * 100)} %`));
+    setOffline(`${r.ok} von ${r.total} Kartenstücken ${what} gespeichert (Stil „${style}“). Sie funktionieren jetzt auch ohne Netz.`);
   };
+  const saveOffline = () => (home ? save([{ ...home, r: 2000 }], 'rund um deinen Startpunkt') : setOffline('Erst nach dem ersten Lauf mit GPS möglich.'));
+  const saveRoutes = () =>
+    data.routes.length ? save(data.routes.flatMap((r) => corridor(r.points.map(toLL))), 'entlang deiner Routen') : setOffline('Noch keine Route gespeichert.');
 
   return (
     <>
@@ -65,8 +69,9 @@ function RouteList({ onPlan }: { onPlan: () => void }) {
       {Platform.OS === 'web' && (
         <Card>
           <SecLabel>Karten offline</SecLabel>
-          <Text style={styles.muted}>Speichert die Karte rund um deinen üblichen Startpunkt (etwa 5 km), damit sie auch ohne Netz angezeigt wird. Einmal geladene Karten bleiben ohnehin gespeichert.</Text>
-          <Button title="Karten meiner Gegend speichern" icon="download-outline" small variant="secondary" onPress={saveOffline} />
+          <Text style={styles.muted}>Speichert die Karte im gewählten Stil „{style}“ samt Ebenen, damit sie auch ohne Netz angezeigt wird. Einmal angesehene Karten bleiben ohnehin gespeichert. Den Stil wählst du auf jeder Karte über das Ebenen-Symbol.</Text>
+          <Button title="Meine Gegend speichern (etwa 4 km)" icon="download-outline" small variant="secondary" onPress={saveOffline} />
+          <Button title="Entlang meiner Routen speichern" icon="git-branch-outline" small variant="secondary" onPress={saveRoutes} />
           {offline && <Text style={styles.text}>{offline}</Text>}
         </Card>
       )}
