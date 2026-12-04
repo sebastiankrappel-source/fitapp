@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ComponentProps } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { ComponentProps, useState } from 'react';
+import { Image, Platform, Pressable, Text, View } from 'react-native';
 
 import { MapLayer, MapOverlay, useStore } from '@/lib/store';
-import { LAYERS, OVERLAYS, previewTiles, TileSource } from './mapLayers';
+import { activeSources, LAYERS, OVERLAYS, precacheAreas, previewTiles, TileSource } from './mapLayers';
 import { tap } from './motion';
 import { colors } from './ui';
 
@@ -38,6 +38,13 @@ export function LayerPicker({ here, dark }: { here?: { lat: number; lon: number 
       return { ...d, mapOverlays: cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k] };
     });
   const heatSample = [LAYERS.karte.tiles[0]];
+  const [offline, setOffline] = useState<string>();
+  const saveHere = async () => {
+    if (!here || offline?.startsWith('Lade')) return;
+    setOffline('Lade Karten …');
+    const r = await precacheAreas([{ ...here, r: 2000 }], activeSources(data.mapLayer, data.mapOverlays), (d, t) => setOffline(`Lade Karten … ${Math.round((d / t) * 100)} %`));
+    setOffline(`${r.ok} Kartenstücke gespeichert. Diese Gegend geht jetzt auch ohne Netz.`);
+  };
   return (
     <View style={{ gap: 14 }}>
       <Text style={{ color: muted, fontSize: 12, fontWeight: '700' }}>KARTE</Text>
@@ -65,6 +72,15 @@ export function LayerPicker({ here, dark }: { here?: { lat: number; lon: number 
           );
         })}
       </View>
+      {Platform.OS === 'web' && here && (
+        <Pressable onPress={saveHere} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: bg }, tap(pressed)]} accessibilityRole="button">
+          <Ionicons name="cloud-download-outline" size={22} color={accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: text, fontWeight: '600' }}>Diese Gegend offline speichern</Text>
+            <Text style={{ color: muted, fontSize: 12 }}>{offline ?? `Etwa 4 km rund um dich, Stil „${LAYERS[data.mapLayer ?? 'karte']?.label}“ samt Ebenen`}</Text>
+          </View>
+        </Pressable>
+      )}
       <Text style={{ color: muted, fontSize: 12 }}>
         Ebenen lassen sich beliebig kombinieren. Pisten und Loipen sieht man nur in Skigebieten, Wanderwege nur wo welche markiert sind. Die Heatmap zeigt alle deine eigenen Strecken.
       </Text>

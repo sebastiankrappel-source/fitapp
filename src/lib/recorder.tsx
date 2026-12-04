@@ -66,6 +66,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   // Für Auto-Pause und Ansagen
   const segRef = useRef(0);
   const lastFixAt = useRef(0);
+  const lastCad = useRef({ at: 0, spm: 0 });
   const probe = useRef<{ at: number; lat: number; lon: number }[]>([]);
   const lastKm = useRef(0);
   const lastKmAt = useRef(0);
@@ -208,7 +209,6 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     const ivStep = w.interval ? w.interval.steps[(w.laps ?? []).length] : undefined;
     const inInterval = !!w.interval && !!ivStep;
 
-    // Auto-Pause: GPS ist frisch, aber du bewegst dich seit 10 s kaum noch
     // nur die letzten 30 s des aktuellen Abschnitts ansehen
     const segPts: TrackPoint[] = [];
     for (let i = track.length - 1; i >= 0; i--) {
@@ -217,10 +217,19 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       if (segPts.length && segPts[0].t - p.t > 0 && track[track.length - 1].t - p.t > 30) break;
       segPts.unshift(p);
     }
-    if (
-      set.autoPause && ivStep?.kind !== 'rest' && segPts.length > 1 && now - lastFixAt.current < 5000 &&
-      segPts[segPts.length - 1].t - segPts[0].t >= 15 && recentSpeed(segPts, 10) < 0.7
-    ) {
+    // Stillstand erkennen (z. B. an der Ampel), nach etwa 5 Sekunden:
+    // a) GPS meldet weiter Punkte, aber du kommst kaum noch vom Fleck
+    // b) das iPhone meldet im Stand keine neuen Punkte mehr, vorher warst du schon langsam,
+    //    und der Bewegungssensor zählt keine Schritte (sonst wäre es nur ein GPS-Loch, z. B. im Wald)
+    const span = segPts.length > 1 ? segPts[segPts.length - 1].t - segPts[0].t : 0;
+    const fresh = now - lastFixAt.current < 4000;
+    const stepping = now - lastCad.current.at < 6000 && lastCad.current.spm > 60;
+    const v6 = speedOver(segPts, 6);
+    const stoodStill = fresh && span >= 8 && v6 !== null && v6 < 0.6;
+    const noFixes =
+      lastFixAt.current > 0 && now - lastFixAt.current > 7000 && now - lastFixAt.current < 120000 &&
+      v6 !== null && v6 < 2.2;
+    if (set.autoPause && ivStep?.kind !== 'rest' && !stepping && (stoodStill || noFixes)) {
       flush();
       probe.current = [];
       changeActive((x) => (x.pausedAt ? x : { ...x, pausedAt: new Date().toISOString(), autoPaused: true }));
@@ -349,6 +358,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       const w = activeRef.current;
       if (!w || w.pausedAt) return;
       setCadence(spm);
+      lastCad.current = { at: Date.now(), spm };
       cadBuffer.current.push({ t: Math.round(activeSeconds(w)), spm });
     }, sensors.demo);
   }, [activeId, useCad, moving, sensors.demo]);
@@ -436,6 +446,19 @@ export function useRecorder() {
   const r = useContext(RecorderContext);
   if (!r) throw new Error('useRecorder muss innerhalb von <RecorderProvider> verwendet werden');
   return r;
+}
+
+/** Tempo (m/s) über die letzten `sec` Sekunden, null wenn dafür zu wenige Punkte da sind */
+function speedOver(pts: TrackPoint[], sec: number): number | null {
+  if (pts.length < 2) return null;
+  const last = pts[pts.length - 1];
+  let i = pts.length - 1;
+  while (i > 0 && last.t - pts[i - 1].t <= sec + 2) i--;
+  const dt = last.t - pts[i].t;
+  if (dt < sec - 1) return null;
+  let d = 0;
+  for (let k = i + 1; k < pts.length; k++) d += haversineM(pts[k - 1], pts[k]);
+  return d / dt;
 }
 
 function haversineM(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
