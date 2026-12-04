@@ -6,9 +6,12 @@ import { distanceToLine, LL, toLL } from './geo';
 import { router } from 'expo-router';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { activeSeconds, effectiveProfile, haversine, maxHrOf, recentSpeed, trackDistance, zoneIndex } from './analysis';
+import { activeSeconds, calories, distanceOf, effectiveProfile, haversine, hrStats, maxHrOf, recentSpeed, trackDistance, zoneIndex } from './analysis';
 import { watchCadence } from './cadence';
 import { watchDemoLocation, watchLocation } from './location';
+import { saveWorkoutToHealth } from './health';
+import { endLive, showLive } from './liveActivity';
+import { formatDuration, formatKm, formatPace } from './format';
 import { useSensors } from './sensors';
 import { speak, spokenDuration } from './speak';
 import { SPORTS } from './sports';
@@ -158,7 +161,20 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
         }
       }
       else setInterval_(null);
-      if (++tick % 5 === 0) flush();
+      if (++tick % 5 === 0) {
+        flush();
+        // iPhone-App: Sperrbildschirm (Live-Aktivität) alle 5 s auffrischen
+        const sp = w.pausedAt ? 0 : recentSpeed(fullTrack);
+        const now = sensors.latest.current;
+        const bpm = now && Date.now() - now.at < 5000 ? now.bpm : 0;
+        const sport = SPORTS[w.type];
+        const pace = sport.gps ? (sport.pace ? `${sp > 0.3 ? formatPace(1000 / sp) : '–'} /km` : `${(sp * 3.6).toFixed(1).replace('.', ',')} km/h`) : '';
+        showLive({
+          title: [sport.gps ? `${formatKm(dist)} km` : '', formatDuration(seconds)].filter(Boolean).join(' · '),
+          subtitle: [sport.label, pace, bpm ? `♥ ${bpm}` : ''].filter(Boolean).join(' · '),
+          paused: !!w.pausedAt,
+        });
+      }
     }, 1000);
     return () => clearInterval(id);
   }, [activeId, flush, sensors.latest]);
@@ -316,7 +332,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     if (sensors.demo) {
       stop = watchDemoLocation(onFix, activeRef.current?.type === 'ride' ? 7.5 : 3.1);
     } else {
-      watchLocation(onFix, setGps).then((s) => {
+      watchLocation(onFix, setGps, true).then((s) => {
         if (cancelled) s();
         else stop = s;
       });
@@ -396,11 +412,18 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       finishedAt: new Date(now).toISOString(),
       hrDevice: w.hrDevice ?? (w.hr.length && sensors.status === 'connected' ? sensors.deviceName : undefined),
     }));
+    endLive();
+    // iPhone-App: fertiges Training auch in Apple Health eintragen (wenn verbunden)
+    setTimeout(() => {
+      const w = dataRef.current.workouts.find((x) => x.id === id);
+      if (w?.finishedAt) saveWorkoutToHealth(w, calories(w, effectiveProfile(dataRef.current), hrStats(w.hr)?.avg), distanceOf(w));
+    }, 3000);
     return id;
   };
 
   const discard = () => {
     const id = activeRef.current?.id;
+    endLive();
     hrBuffer.current = [];
     trackBuffer.current = [];
     update((d) => ({ ...d, workouts: d.workouts.filter((w) => w.id !== id) }));

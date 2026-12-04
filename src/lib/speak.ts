@@ -1,12 +1,8 @@
-import { Platform } from 'react-native';
+import { say } from './tts';
 
 /** Ansage auf Deutsch über die Sprachausgabe des Geräts (läuft auch über Kopfhörer). */
 export function speak(text: string) {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'de-DE';
-  u.rate = 1.05;
-  window.speechSynthesis.speak(u);
+  say(text);
 }
 
 /** 345 s → „5 Minuten 45“ (für die Sprachausgabe) */

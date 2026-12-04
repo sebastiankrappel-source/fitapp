@@ -5,3 +5,5 @@ web-build/
 *.log
 .DS_Store
 node_modules
+ios/
+android/

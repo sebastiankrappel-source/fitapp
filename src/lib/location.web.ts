@@ -14,7 +14,7 @@ export function permissionHelp() {
 }
 
 /** Startet die GPS-Aufzeichnung. Gibt eine Funktion zum Stoppen zurück. */
-export async function watchLocation(onFix: (f: Fix) => void, onError: (msg: string) => void) {
+export async function watchLocation(onFix: (f: Fix) => void, onError: (msg: string) => void, _background = false) {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
     onError('Dieses Gerät kann keinen Standort liefern.');
     return () => {};

@@ -2,23 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
 import { formatDuration } from '@/lib/format';
+import { speak } from '@/lib/speak';
 import { Button, colors, styles } from './ui';
 
-/** Kurzer Ton + Ansage, wenn die Pause vorbei ist (im Browser). */
+/** Kurzer Ton + Ansage, wenn die Pause vorbei ist (in der iPhone-App nur die Ansage). */
 function signalEnd() {
-  if (Platform.OS !== 'web') return;
+  if (Platform.OS === 'web') {
+    try {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      osc.frequency.value = 880;
+      osc.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    } catch {}
+  }
   try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    osc.frequency.value = 880;
-    osc.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.4);
-  } catch {}
-  try {
-    const u = new SpeechSynthesisUtterance('Pause vorbei. Nächster Satz.');
-    u.lang = 'de-DE';
-    window.speechSynthesis.speak(u);
+    speak('Pause vorbei. Nächster Satz.');
   } catch {}
 }
 

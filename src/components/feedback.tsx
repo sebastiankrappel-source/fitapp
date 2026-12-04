@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/lib/theme';
 import type { AppData } from '@/lib/store';
 import { anim, tap } from './motion';
+import { FIXED } from './fixed';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -104,7 +105,7 @@ export function BottomSheet({ open, onClose, title, children, dark, scroll = tru
   const handle = dark ? '#48484A' : colors.border;
   const Body = scroll ? ScrollView : View;
   return (
-    <View style={{ position: 'fixed' as 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 2000 }}>
+    <View style={{ position: FIXED, left: 0, right: 0, top: 0, bottom: 0, zIndex: 2000 }}>
       <Pressable onPress={backdrop} accessibilityLabel="Schließen" style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' }, anim.fadeIn]} />
       <View
         style={[
@@ -167,7 +168,7 @@ export function FeedbackHost() {
 
   return (
     <>
-      <View pointerEvents="box-none" style={{ position: 'fixed' as 'absolute', left: 12, right: 12, bottom: insets.bottom + 74, zIndex: 3000, alignItems: 'center', gap: 8 }}>
+      <View pointerEvents="box-none" style={{ position: FIXED, left: 12, right: 12, bottom: insets.bottom + 74, zIndex: 3000, alignItems: 'center', gap: 8 }}>
         {toasts.map((t) => (
           <View
             key={t.id}
@@ -276,7 +277,7 @@ function Celebration({ ev, onClose }: { ev: CelebrateEv; onClose: () => void }) 
     })),
   ).current;
   return (
-    <Pressable onPress={onClose} accessibilityLabel="Schließen" style={{ position: 'fixed' as 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 4000, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <Pressable onPress={onClose} accessibilityLabel="Schließen" style={{ position: FIXED, left: 0, right: 0, top: 0, bottom: 0, zIndex: 4000, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {pieces.map((p, i) => (
         <View
           key={i}

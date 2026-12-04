@@ -2,18 +2,20 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { dateKey } from './format';
+import { pickTextFile, shareFile } from './nativeFiles';
 import { allPhotos, savePhoto } from './photos';
 import { AppData, migrate } from './store';
 
 /** Backup-Datei erstellen und teilen (iPhone: Teilen-Menü → „In Dateien sichern“) bzw. herunterladen. */
 export async function saveBackup(data: AppData, preloaded?: Record<string, string>) {
-  if (Platform.OS !== 'web') throw new Error('Backup gibt es nur in der Web-App.');
   const day = dateKey();
   const name = `FitApp-Backup-${day}.json`;
   // Fotos kommen mit in die Datei, damit beim Wiederherstellen nichts fehlt
   // (vorher geladen, damit das Teilen-Menü direkt nach dem Tippen aufgeht – iOS verlangt das)
   const photos = preloaded ?? (await allPhotos().catch(() => ({})));
   const json = JSON.stringify({ ...data, lastBackup: new Date().toISOString(), backupPhotos: photos });
+  // iPhone-App: Teilen-Menü der App (z. B. „In Dateien sichern“)
+  if (Platform.OS !== 'web') return shareFile(name, json, 'application/json');
   const file = new File([json], name, { type: 'application/json' });
 
   // Auf dem iPhone: Teilen-Menü öffnen (iCloud Drive, AirDrop, Mail …)
@@ -54,6 +56,16 @@ export function parseBackup(text: string): Restored {
 
 /** Backup-Datei auswählen und einlesen. Gibt null zurück, wenn abgebrochen. */
 export function pickBackup(): Promise<Restored | null> {
+  if (Platform.OS !== 'web') {
+    return pickTextFile(['application/json', 'public.json', 'public.text']).then((t) => {
+      if (t === null) return null;
+      try {
+        return parseBackup(t);
+      } catch (e) {
+        throw e instanceof SyntaxError ? new Error('Die Datei konnte nicht gelesen werden.') : e;
+      }
+    });
+  }
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
