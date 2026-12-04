@@ -9,6 +9,10 @@ export async function pickTextFile(_types: string[]): Promise<string | null> {
   throw new Error('Nur in der iPhone-App verfügbar.');
 }
 
+export async function pickFilesNative(_types: string[]): Promise<{ name: string; bytes: () => Promise<Uint8Array> }[]> {
+  throw new Error('Nur in der iPhone-App verfügbar.');
+}
+
 export async function pickPhotoNative(_maxPx: number): Promise<{ base64: string; mime: string; preview: string } | null> {
   throw new Error('Nur in der iPhone-App verfügbar.');
 }

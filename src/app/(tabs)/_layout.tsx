@@ -57,9 +57,6 @@ export default function TabLayout() {
       <Tabs.Screen name="history" options={{ title: 'Verlauf', tabBarIcon: icon('list') }} />
       <Tabs.Screen name="stats" options={{ title: 'Fortschritt', tabBarIcon: icon('stats-chart') }} />
       <Tabs.Screen name="nutrition" options={{ title: 'Essen', tabBarIcon: icon('restaurant') }} />
-      {/* Ohne eigenen Tab, über „Training“ erreichbar */}
-      <Tabs.Screen name="exercises" options={{ title: 'Übungen', href: null }} />
-      <Tabs.Screen name="plans" options={{ title: 'Workouts', href: null }} />
     </Tabs>
   );
 }

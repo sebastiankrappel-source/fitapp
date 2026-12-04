@@ -6,7 +6,7 @@ import { distanceToLine, LL, toLL } from './geo';
 import { router } from 'expo-router';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { activeSeconds, calories, distanceOf, effectiveProfile, haversine, hrStats, maxHrOf, recentSpeed, trackDistance, zoneIndex } from './analysis';
+import { activeSeconds, calories, distanceOf, effectiveProfile, haversine, hrStats, recentSpeed, trackDistance, zoneIndex, zoneStarts } from './analysis';
 import { watchCadence } from './cadence';
 import { watchDemoLocation, watchLocation } from './location';
 import { saveWorkoutToHealth } from './health';
@@ -278,7 +278,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     // Pulszone: 30 s darüber oder 60 s darunter → Hinweis (höchstens alle 90 s)
     const last = sensors.latest.current;
     if (set.zoneAlert && !inInterval && last && now - last.at < 5000) {
-      const zone = zoneIndex(last.bpm, maxHrOf(effectiveProfile(dataRef.current)));
+      const zone = zoneIndex(last.bpm, zoneStarts(effectiveProfile(dataRef.current)));
       const dir: 0 | 1 | -1 = zone > set.targetZone ? 1 : zone < set.targetZone ? -1 : 0;
       if (dir !== zoneSince.current.dir) zoneSince.current = { dir, since: now };
       const held = now - zoneSince.current.since;

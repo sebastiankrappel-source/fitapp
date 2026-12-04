@@ -23,6 +23,13 @@ export async function pickTextFile(types: string[]): Promise<string | null> {
   return new File(r.assets[0].uri).text();
 }
 
+/** Mehrere Dateien aus der Dateien-App wählen (z. B. Zepp-Export). Leere Liste = abgebrochen. */
+export async function pickFilesNative(types: string[]): Promise<{ name: string; bytes: () => Promise<Uint8Array> }[]> {
+  const r = await DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true, multiple: true });
+  if (r.canceled || !r.assets) return [];
+  return r.assets.map((a) => ({ name: a.name, bytes: () => new File(a.uri).bytes() }));
+}
+
 /** Foto aufnehmen oder aus der Mediathek wählen, auf maxPx verkleinern, als Base64-JPEG. null = abgebrochen. */
 export async function pickPhotoNative(maxPx: number): Promise<{ base64: string; mime: string; preview: string } | null> {
   const source = await new Promise<'camera' | 'library' | null>((resolve) =>

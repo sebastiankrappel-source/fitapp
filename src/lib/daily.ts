@@ -1,5 +1,5 @@
 // Tageswerte wie bei Whoop: Belastung (0–21), Erholung, Schlaf, Schlafbedarf und Kennzahlen für Dashboard und Trendansicht.
-import { activeSeconds, distanceOf, effectiveProfile, maxHrOf, zoneSeconds } from './analysis';
+import { activeSeconds, distanceOf, effectiveProfile, zoneSeconds, zoneStarts } from './analysis';
 import { currentVo2, workoutLoad } from './fitness';
 import { addDays, dateKey, fmt, formatDuration, parseKey } from './format';
 import { SPORTS } from './sports';
@@ -34,12 +34,12 @@ export function dayStrain(data: AppData, date: string) {
 /** Woraus sich die Belastung zusammensetzt */
 export function strainParts(data: AppData, date: string) {
   const p = effectiveProfile(data);
-  const max = maxHrOf(p);
+  const starts = zoneStarts(p);
   let z13 = 0, z45 = 0, strength = 0;
   for (const w of workoutsOn(data, date)) {
     if (SPORTS[w.type].sets) strength += activeSeconds(w);
     if (w.hr.length > 30) {
-      const z = zoneSeconds(w.hr, max);
+      const z = zoneSeconds(w.hr, starts);
       z13 += z[0] + z[1] + z[2];
       z45 += z[3] + z[4];
     } else if (!SPORTS[w.type].sets) z13 += activeSeconds(w);

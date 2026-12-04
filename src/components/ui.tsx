@@ -36,6 +36,8 @@ export function Screen({ children }: { children: ReactNode }) {
       contentContainerStyle={styles.screen}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
+      // iPhone: Inhalt beginnt unter der durchsichtigen Titelleiste statt dahinter
+      contentInsetAdjustmentBehavior="automatic"
     >
       {children}
     </ScrollView>

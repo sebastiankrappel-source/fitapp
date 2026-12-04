@@ -145,9 +145,23 @@ export const ZONES = [
   { name: 'Zone 5', label: 'Maximum', from: 0.9, color: '#EF4444', tip: 'maximal, nur kurze Intervalle' },
 ];
 
-export function zoneIndex(bpm: number, maxHr: number) {
-  const pct = bpm / maxHr;
-  for (let i = ZONES.length - 1; i > 0; i--) if (pct >= ZONES[i].from) return i;
+/** Ab welchem Puls (bpm) jede Zone beginnt: eigene Werte aus dem Profil oder automatisch aus dem Maximalpuls. */
+export function zoneStarts(p: Profile): number[] {
+  const z = p.hrZones;
+  if (z && z.length === ZONES.length && z.every((v, i) => v > 0 && (i === 0 || v > z[i - 1]))) return z;
+  const max = maxHrOf(p);
+  return ZONES.map((x) => Math.round(x.from * max));
+}
+
+export const customZones = (p: Profile) => zoneStarts(p) === p.hrZones;
+
+/** Farbige Bereiche für Puls-Diagramme */
+export function zoneBands(starts: number[], maxHr: number) {
+  return ZONES.map((z, i) => ({ from: starts[i], to: starts[i + 1] ?? Math.max(maxHr, starts[i]) * 1.1, color: z.color }));
+}
+
+export function zoneIndex(bpm: number, starts: number[]) {
+  for (let i = ZONES.length - 1; i > 0; i--) if (bpm >= starts[i]) return i;
   return 0;
 }
 
@@ -171,10 +185,10 @@ export function hrStats(hr: HrSample[]) {
 }
 
 /** Sekunden pro Pulszone. */
-export function zoneSeconds(hr: HrSample[], maxHr: number) {
+export function zoneSeconds(hr: HrSample[], starts: number[]) {
   const out = ZONES.map(() => 0);
   const d = sampleDurations(hr);
-  hr.forEach((s, i) => (out[zoneIndex(s.bpm, maxHr)] += d[i]));
+  hr.forEach((s, i) => (out[zoneIndex(s.bpm, starts)] += d[i]));
   return out;
 }
 

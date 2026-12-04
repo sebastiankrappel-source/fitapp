@@ -84,7 +84,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": false
+          "microphonePermission": "FitApp braucht das Mikrofon für die Spracheingabe (z. B. Essen per Sprache eintragen)."
         }
       ],
       "expo-live-activity",
@@ -94,6 +94,13 @@
           "ios": {
             "deploymentTarget": "16.4"
           }
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "FitApp braucht das Mikrofon für die Spracheingabe (z. B. Essen per Sprache eintragen).",
+          "speechRecognitionPermission": "FitApp wandelt deine Sprache in Text um. Das macht die Spracherkennung von Apple."
         }
       ]
     ],
