@@ -10,6 +10,7 @@ import { formatDuration, formatKm, formatPace, fmt } from '@/lib/format';
 import { useRecorder } from '@/lib/recorder';
 import { SPORTS } from '@/lib/sports';
 import { useStore, Workout } from '@/lib/store';
+import { ask } from './feedback';
 import { IntervalBanner } from './Intervals';
 import { MapTrack } from './MapTrack';
 import { MicButton } from './Mic';
@@ -71,7 +72,16 @@ export function RunLive({ w, onDiscard }: { w: Workout; onDiscard: () => void })
   const title = rec.gps === 'ok' || rec.gps === 'off' ? sport.label : rec.gps === 'searching' ? 'GPS wird gesucht …' : rec.gps === 'weak' ? 'GPS ungenau' : String(rec.gps);
   const titleColor = rec.gps === 'ok' || rec.gps === 'off' ? K.text : rec.gps === 'searching' || rec.gps === 'weak' ? K.yellow : K.red;
   const top = insets.top + 10;
-  const controls = <RunControls paused={paused} onPause={rec.pause} onResume={rec.resume} onFinish={() => setSaving(true)} />;
+  const done = () => {
+    // Sehr kurze Trainings nicht aus Versehen speichern (wie bei Apple)
+    if (rec.elapsed >= 60) return setSaving(true);
+    void ask({ title: 'Sehr kurzes Training', message: 'Das Training ist kürzer als eine Minute. Möchtest du es verwerfen?', ok: 'Verwerfen', cancel: 'Trotzdem speichern', destructive: true }).then((drop) => {
+      if (!drop) return setSaving(true);
+      rec.discard();
+      router.back();
+    });
+  };
+  const controls = <RunControls paused={paused} onPause={rec.pause} onResume={rec.resume} onFinish={done} />;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/training'));
 
   return (
@@ -155,7 +165,7 @@ function SaveScreen({ w, onContinue, onDiscard }: { w: Workout; onContinue: () =
   const save = () => {
     update((d) => ({ ...d, workouts: d.workouts.map((x) => (x.id === w.id ? { ...x, name: name.trim() || w.name, note: note.trim() || undefined } : x)) }));
     const id = rec.finish();
-    if (id) router.replace(`/workout/${id}`);
+    if (id) router.replace(`/workout/${id}?neu=1`);
   };
 
   const input = { backgroundColor: K.card, borderWidth: 1, borderColor: K.line, borderRadius: 10, color: K.text, paddingHorizontal: 12, paddingVertical: 12, fontSize: 15 };

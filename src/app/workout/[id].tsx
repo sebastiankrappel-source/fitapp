@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
@@ -47,7 +47,8 @@ import {
 import { workoutStrain } from '@/lib/daily';
 import { dateKey, fmt, formatDay, formatDuration, formatKm, formatPace } from '@/lib/format';
 import { currentVo2, predictTime, vo2FromWorkout } from '@/lib/fitness';
-import { removeWithUndo } from '@/components/feedback';
+import { celebrate, removeWithUndo, toast } from '@/components/feedback';
+import { celebrationFor } from '@/lib/celebrations';
 import { leaderboard, segmentEffort, shareImage, thin, toPair } from '@/lib/geo';
 import { SPORTS } from '@/lib/sports';
 import { newId, useStore, Workout } from '@/lib/store';
@@ -57,8 +58,17 @@ import { countedSets, workoutVolume } from '@/lib/workouts';
 type Tab = 'uebersicht' | 'diagramme' | 'abschnitte' | 'uebungen';
 
 export default function WorkoutAnalysisScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, neu } = useLocalSearchParams<{ id: string; neu?: string }>();
   const { data, update } = useStore();
+  // Gerade beendet: feiern (Bestzeit, Abzeichen, Wochenziel) oder kurz „Gespeichert“
+  const cheered = useRef(false);
+  useEffect(() => {
+    if (!neu || cheered.current || !data.workouts.some((x) => x.id === id && x.finishedAt)) return;
+    cheered.current = true;
+    const c = celebrationFor(data, id);
+    if (c) setTimeout(() => celebrate(c.title, c.sub), 400);
+    else toast('Training gespeichert');
+  }, [neu, id, data]);
   const [editSets, setEditSets] = useState(false);
   const [tab, setTab] = useState<Tab>('uebersicht');
   const [menu, setMenu] = useState(false);

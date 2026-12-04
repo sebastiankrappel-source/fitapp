@@ -1,4 +1,5 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { ask } from '@/components/feedback';
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -46,11 +47,25 @@ export default function RecordScreen() {
   const zone = bpm ? ZONES[zoneIndex(bpm, maxHr)] : null;
   const avgSpeed = rec.elapsed > 0 ? rec.distance / rec.elapsed : 0;
 
-  const finish = () =>
+  const finish = () => {
+    // Sehr kurze Trainings nicht aus Versehen speichern (wie bei Apple)
+    if (rec.elapsed < 60) {
+      void ask({ title: 'Sehr kurzes Training', message: 'Das Training ist kürzer als eine Minute. Möchtest du es verwerfen?', ok: 'Verwerfen', cancel: 'Trotzdem speichern', destructive: true }).then((drop) => {
+        if (drop) {
+          rec.discard();
+          router.back();
+        } else {
+          const id = rec.finish();
+          if (id) router.replace(`/workout/${id}?neu=1`);
+        }
+      });
+      return;
+    }
     confirmAction('Training beenden?', 'Das Training wird gespeichert und ausgewertet.', 'Beenden', () => {
       const id = rec.finish();
-      if (id) router.replace(`/workout/${id}`);
+      if (id) router.replace(`/workout/${id}?neu=1`);
     });
+  };
 
   const discard = () =>
     confirmAction(
