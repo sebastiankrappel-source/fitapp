@@ -47,7 +47,7 @@ export default function StartScreen() {
   const [sheet, setSheet] = useState<SheetName>(null);
   const [more, setMore] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [zoom, setZoom] = useState(0);
+  const [zoom, setZoom] = useState({ d: 0, n: 0 });
   const [reset, setReset] = useState(0);
   // „GPS-Ortung erfolgreich“ kurz grün zeigen, sobald das Signal gut ist (wie Strava)
   const [okFlash, setOkFlash] = useState(false);
@@ -145,7 +145,7 @@ export default function StartScreen() {
           interactive
           radius={0}
           centerY={Math.max(120, (H - bottomH) / 2 + 20)}
-          zoomDelta={zoom}
+          zoomBy={zoom}
           resetKey={reset}
           creditTop={mapTop + 52}
           plan={chosen?.points.map(toLL)}
@@ -164,9 +164,9 @@ export default function StartScreen() {
       ) : null}
       <View style={{ position: 'absolute', right: 14, top: mapTop, gap: 10 }}>
         <RoundBtn icon="layers-outline" label="Kartentypen" onPress={() => setSheet('layers')} />
-        <RoundBtn icon="add" label="Hineinzoomen" onPress={() => setZoom(Math.min(3, zoom + 1))} />
-        <RoundBtn icon="remove" label="Herauszoomen" onPress={() => setZoom(Math.max(-6, zoom - 1))} />
-        <RoundBtn icon="locate" label="Zu meiner Position" onPress={() => { setZoom(0); setReset(reset + 1); }} />
+        <RoundBtn icon="add" label="Hineinzoomen" onPress={() => setZoom({ d: 1, n: zoom.n + 1 })} />
+        <RoundBtn icon="remove" label="Herauszoomen" onPress={() => setZoom({ d: -1, n: zoom.n + 1 })} />
+        <RoundBtn icon="locate" label="Zu meiner Position" onPress={() => setReset(reset + 1)} />
       </View>
 
       {/* Werte-Karte und Blatt unten */}

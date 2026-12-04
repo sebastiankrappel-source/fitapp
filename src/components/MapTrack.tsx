@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, Pressable, Text, View } from 'react-native';
+import { Image, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, G, Polyline } from 'react-native-svg';
 
 import { MapLayer, TrackPoint, useStore } from '@/lib/store';
@@ -50,7 +50,7 @@ type LL = { lat: number; lon: number };
  */
 export const MapTrack = memo(function MapTrack({
   track, height = 200, color = colors.primary, here, live, marker, others, onExpand, interactive, onTap, progress, plan, extra, radius = 16, heatColor,
-  bare, follow, centerY, zoomDelta, resetKey, creditTop = 4,
+  bare, follow, centerY, zoomBy, resetKey, creditTop = 4,
 }: {
   track: TrackPoint[];
   height?: number;
@@ -82,8 +82,8 @@ export const MapTrack = memo(function MapTrack({
   follow?: boolean;
   /** Wo die Position senkrecht liegen soll (Pixel von oben), z. B. über der Werte-Karte */
   centerY?: number;
-  /** Zoom von außen gesteuert (+1 = näher) */
-  zoomDelta?: number;
+  /** Zoom-Befehl von außen (eigene Knöpfe): d = +1 näher, −1 weiter; n zählt hoch, damit jeder Druck wirkt */
+  zoomBy?: { d: number; n: number };
   /** Ändert sich der Wert, springt die Karte zurück zur Position */
   resetKey?: number;
   /** Abstand des Kartennachweises von oben (nur bei bare) */
@@ -127,14 +127,17 @@ export const MapTrack = memo(function MapTrack({
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
       onPanResponderGrant: () => {
         drag.current.moved = false;
+        pinched.current = false;
         // Beim Verschieben bleibt die Karte stehen, statt weiter der Position zu folgen
         if (interactiveRef.current && followRef.current && !anchorRef.current) setAnchor(followRef.current);
       },
       onPanResponderMove: (_, g) => {
         if (Math.abs(g.dx) + Math.abs(g.dy) > 6) drag.current.moved = true;
+        if (pinch.current || pinched.current) return;
         if (interactiveRef.current) setPan({ x: drag.current.x + g.dx, y: drag.current.y + g.dy });
       },
       onPanResponderRelease: (e, g) => {
+        if (pinched.current) return;
         if (!drag.current.moved && tapRef.current && view.current) {
           const { locationX, locationY } = e.nativeEvent;
           const v = view.current;
@@ -152,20 +155,119 @@ export const MapTrack = memo(function MapTrack({
     drag.current.x = 0;
     drag.current.y = 0;
     setPan({ x: 0, y: 0 });
+    setDz(0);
     setAnchor(null);
   }, [resetKey]);
-  // Zoom von außen: Verschiebung mitskalieren, damit derselbe Ort in der Mitte bleibt
-  const lastZoom = useRef(zoomDelta ?? 0);
-  useEffect(() => {
-    if (zoomDelta === undefined) return;
-    const f = 2 ** (zoomDelta - lastZoom.current);
-    lastZoom.current = zoomDelta;
-    if (f === 1) return;
-    drag.current.x *= f;
-    drag.current.y *= f;
+  const zd = dz;
+  const geomRef = useRef({ w: 0, cy: 0, dz: 0 });
+  geomRef.current = { w: width, cy: centerY ?? height / 2, dz };
+  /**
+   * Zoomen um einen Punkt (fx, fy) auf der Karte, so dass dieser Ort unter dem Finger bleibt.
+   * tx/ty: zusätzliche Verschiebung (zwei Finger bewegt).
+   */
+  const applyZoom = (d: number, fx: number, fy: number, tx = 0, ty = 0) => {
+    const g = geomRef.current;
+    const nd = Math.max(-10, Math.min(6, g.dz + d));
+    const f = 2 ** (nd - g.dz);
+    const px = drag.current.x + tx, py = drag.current.y + ty;
+    drag.current.x = (fx - g.w / 2) * (1 - f) + px * f;
+    drag.current.y = (fy - g.cy) * (1 - f) + py * f;
+    setDz(nd);
     setPan({ x: drag.current.x, y: drag.current.y });
-  }, [zoomDelta]);
-  const zd = zoomDelta ?? dz;
+  };
+  const applyRef = useRef(applyZoom);
+  applyRef.current = applyZoom;
+  // Knöpfe von außen
+  useEffect(() => {
+    if (!zoomBy || !zoomBy.n) return;
+    if (follow && !anchorRef.current && followRef.current) setAnchor(followRef.current);
+    applyRef.current(zoomBy.d, geomRef.current.w / 2, geomRef.current.cy);
+  }, [zoomBy?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Zwei Finger: zoomen (und verschieben). Doppeltippen: näher. Mausrad/Trackpad am Computer: zoomen.
+  const rootRef = useRef<unknown>(null);
+  const pinch = useRef<{ d0: number; fx: number; fy: number; k: number; tx: number; ty: number } | null>(null);
+  const pinched = useRef(false);
+  const [pinchView, setPinchView] = useState<{ k: number; fx: number; fy: number; tx: number; ty: number } | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !interactive) return;
+    const el = rootRef.current as unknown as HTMLElement | null;
+    if (!el || !el.addEventListener) return;
+    el.style.touchAction = 'none';
+    const at = (t: { clientX: number; clientY: number }) => {
+      const r = el.getBoundingClientRect();
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    };
+    const hold = () => {
+      if (followRef.current && !anchorRef.current) setAnchor(followRef.current);
+    };
+    let lastTap = { t: 0, x: 0, y: 0 };
+    let wheelAt = 0;
+    const two = (e: TouchEvent) => {
+      const a = at(e.touches[0]), b = at(e.touches[1]);
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    };
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        const m = two(e);
+        pinch.current = { d0: m.d, fx: m.mx, fy: m.my, k: 1, tx: 0, ty: 0 };
+        pinched.current = true;
+        hold();
+        setPinchView({ k: 1, fx: m.mx, fy: m.my, tx: 0, ty: 0 });
+      } else if (e.touches.length === 1) {
+        const p = at(e.touches[0]);
+        const now = Date.now();
+        if (now - lastTap.t < 300 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) {
+          e.preventDefault();
+          hold();
+          applyRef.current(1, p.x, p.y);
+          lastTap = { t: 0, x: 0, y: 0 };
+        } else lastTap = { t: now, x: p.x, y: p.y };
+      }
+    };
+    const onMove = (e: TouchEvent) => {
+      const p = pinch.current;
+      if (!p) return;
+      e.preventDefault();
+      if (e.touches.length < 2) return;
+      const m = two(e);
+      p.k = Math.max(1 / 16, Math.min(16, m.d / p.d0));
+      p.tx = m.mx - p.fx;
+      p.ty = m.my - p.fy;
+      setPinchView({ k: p.k, fx: p.fx, fy: p.fy, tx: p.tx, ty: p.ty });
+    };
+    const onEnd = (e: TouchEvent) => {
+      const p = pinch.current;
+      if (!p || e.touches.length >= 2) return;
+      pinch.current = null;
+      const l = Math.log2(p.k);
+      const d = l > 0 ? Math.floor(l + 0.65) : -Math.floor(-l + 0.65);
+      applyRef.current(d, p.fx + p.tx, p.fy + p.ty, p.tx, p.ty);
+      setPinchView(null);
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const now = Date.now();
+      if (now - wheelAt < 250 || Math.abs(e.deltaY) < 2) return;
+      wheelAt = now;
+      const p = at(e);
+      hold();
+      applyRef.current(e.deltaY < 0 ? 1 : -1, p.x, p.y);
+    };
+    el.addEventListener('touchstart', onStart, { passive: false });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, [interactive, width]);
   const liveAt = follow && own.length ? own[own.length - 1] : null;
   const followAt = anchor ?? liveAt;
   followRef.current = liveAt;
@@ -283,13 +385,7 @@ export const MapTrack = memo(function MapTrack({
   }
 
   const btn = { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center' as const, justifyContent: 'center' as const };
-  const zoom = (d: number) => {
-    const f = 2 ** d;
-    setDz(dz + d);
-    drag.current.x *= f;
-    drag.current.y *= f;
-    setPan({ x: drag.current.x, y: drag.current.y });
-  };
+  const zoom = (d: number) => applyZoom(d, width / 2, centerY ?? height / 2);
   const handlers = interactive || onTap ? responder.panHandlers : {};
 
   return (
@@ -297,8 +393,21 @@ export const MapTrack = memo(function MapTrack({
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: '#DDE3D6' }}
     >
-      <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} {...handlers}>
-        {content}
+      <View ref={rootRef as never} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} {...handlers}>
+        <View
+          style={{
+            position: 'absolute', left: 0, top: 0, right: 0, bottom: 0,
+            transform: pinchView
+              ? [
+                  { translateX: (pinchView.fx - width / 2) * (1 - pinchView.k) + pinchView.tx },
+                  { translateY: (pinchView.fy - height / 2) * (1 - pinchView.k) + pinchView.ty },
+                  { scale: pinchView.k },
+                ]
+              : undefined,
+          }}
+        >
+          {content}
+        </View>
       </View>
       {!pts.length && !onTap && (
         <Text pointerEvents="none" style={{ position: 'absolute', top: (centerY ?? height / 2) - 10, width: '100%', textAlign: 'center', color: '#5B6070' }}>

@@ -33,7 +33,7 @@ export function RunLive({ w, onDiscard }: { w: Workout; onDiscard: () => void })
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sheet, setSheet] = useState<null | 'layers' | 'settings' | 'sensor'>(null);
-  const [zoom, setZoom] = useState(0);
+  const [zoom, setZoom] = useState({ d: 0, n: 0 });
   const [reset, setReset] = useState(0);
   const route = w.routeId ? data.routes.find((r) => r.id === w.routeId) : undefined;
   const planLL = useMemo(() => route?.points.map(toLL), [route]);
@@ -89,7 +89,7 @@ export function RunLive({ w, onDiscard }: { w: Workout; onDiscard: () => void })
           radius={0}
           plan={planLL}
           centerY={Math.max(120, (H - bottomH) / 2 + 20)}
-          zoomDelta={zoom}
+          zoomBy={zoom}
           resetKey={reset}
           creditTop={top + 52}
         />
@@ -101,9 +101,9 @@ export function RunLive({ w, onDiscard }: { w: Workout; onDiscard: () => void })
       </View>
       <View style={{ position: 'absolute', right: 14, top, gap: 10 }}>
         <RoundBtn icon="layers-outline" label="Kartentypen" onPress={() => setSheet('layers')} />
-        <RoundBtn icon="add" label="Hineinzoomen" onPress={() => setZoom(Math.min(3, zoom + 1))} />
-        <RoundBtn icon="remove" label="Herauszoomen" onPress={() => setZoom(Math.max(-6, zoom - 1))} />
-        <RoundBtn icon="navigate" label="Zu meiner Position" onPress={() => { setZoom(0); setReset(reset + 1); }} />
+        <RoundBtn icon="add" label="Hineinzoomen" onPress={() => setZoom({ d: 1, n: zoom.n + 1 })} />
+        <RoundBtn icon="remove" label="Herauszoomen" onPress={() => setZoom({ d: -1, n: zoom.n + 1 })} />
+        <RoundBtn icon="navigate" label="Zu meiner Position" onPress={() => setReset(reset + 1)} />
         <RoundBtn icon="lock-closed" label="Bildschirm sperren" onPress={() => setLocked(true)} />
         <RoundBtn icon="settings-outline" label="Einstellungen" onPress={() => setSheet('settings')} />
       </View>
