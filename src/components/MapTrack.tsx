@@ -4,6 +4,8 @@ import { Image, PanResponder, Platform, Pressable, Text, View } from 'react-nati
 import Svg, { Circle, G, Polyline } from 'react-native-svg';
 
 import { MapLayer, TrackPoint, useStore } from '@/lib/store';
+import Ionicons2 from '@expo/vector-icons/Ionicons';
+import { anim } from './motion';
 import { colors } from './ui';
 
 const TILE = 256;
@@ -138,6 +140,10 @@ export const MapTrack = memo(function MapTrack({
       },
       onPanResponderRelease: (e, g) => {
         if (pinched.current) return;
+        if (!drag.current.moved && !tapRef.current && !interactiveRef.current && openRef.current) {
+          openRef.current();
+          return;
+        }
         if (!drag.current.moved && tapRef.current && view.current) {
           const { locationX, locationY } = e.nativeEvent;
           const v = view.current;
@@ -274,6 +280,11 @@ export const MapTrack = memo(function MapTrack({
   anchorRef.current = anchor;
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
+  // Kleine Karte antippen → groß mit Zoom (oder onExpand, z. B. eigene Kartenseite)
+  const [full, setFull] = useState(false);
+  const [fullH, setFullH] = useState(0);
+  const openRef = useRef<(() => void) | null>(null);
+  openRef.current = bare || interactive || onTap ? null : onExpand ?? (() => setFull(true));
 
   // Zoomstufe, Ursprung und Linien nur neu rechnen, wenn sich Strecke, Größe oder Zoom ändern – nicht beim Verschieben
   const geo = useMemo(() => {
@@ -386,13 +397,14 @@ export const MapTrack = memo(function MapTrack({
 
   const btn = { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center' as const, justifyContent: 'center' as const };
   const zoom = (d: number) => applyZoom(d, width / 2, centerY ?? height / 2);
-  const handlers = interactive || onTap ? responder.panHandlers : {};
+  const handlers = interactive || onTap || openRef.current ? responder.panHandlers : {};
 
   return (
     <View
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: '#DDE3D6' }}
     >
+      <View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#E6EBE0' }, anim.shimmer]} />
       <View ref={rootRef as never} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} {...handlers}>
         <View
           style={{
@@ -447,6 +459,22 @@ export const MapTrack = memo(function MapTrack({
       <Text pointerEvents="none" style={{ position: 'absolute', ...(bare ? { left: 6, top: creditTop } : { right: 6, bottom: 4 }), fontSize: 10, color: '#333', backgroundColor: 'rgba(255,255,255,0.7)', paddingHorizontal: 4, borderRadius: 4 }}>
         {layer.credit}
       </Text>
+      {full && (
+        <View style={{ position: 'fixed' as 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 2500, backgroundColor: '#000' }}>
+          <View style={[{ flex: 1 }, anim.fadeIn]} onLayout={(e) => setFullH(e.nativeEvent.layout.height)}>
+            {fullH > 0 && (
+              <MapTrack track={track} color={color} here={here} live={live} marker={marker} others={others} plan={plan} extra={extra} heatColor={heatColor} progress={progress} height={fullH} radius={0} interactive />
+            )}
+          </View>
+          <Pressable
+            onPress={() => setFull(false)}
+            accessibilityLabel="Karte schließen"
+            style={{ position: 'absolute', right: 14, bottom: 34, width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(24,24,26,0.92)', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Ionicons2 name="close" size={26} color="#fff" />
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 });

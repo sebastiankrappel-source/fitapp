@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { toast } from '@/components/feedback';
+import { Skeleton, toast } from '@/components/feedback';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Platform, Text, View } from 'react-native';
 
@@ -165,6 +165,11 @@ export default function FoodAddScreen() {
       )}
       {msg && <Text style={[styles.text, { color: colors.primaryText }]}>{msg}</Text>}
 
+      {busy && rows.length === 0 && (
+        <View style={{ gap: 10 }}>
+          {[0, 1, 2].map((i) => <Skeleton key={i} height={52} radius={12} />)}
+        </View>
+      )}
       {rows.length > 0 && (
         <Card>
           <SecLabel>Auswahl</SecLabel>

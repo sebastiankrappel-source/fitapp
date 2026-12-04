@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Skeleton } from './feedback';
 import { useEffect, useState } from 'react';
 import { Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -72,5 +73,5 @@ export function PhotoThumb({ id, size = 130 }: { id: string; size?: number }) {
   useEffect(() => {
     loadPhoto(id).then((x) => x && setU(x)).catch(() => {});
   }, [id]);
-  return u ? <Image source={{ uri: u }} style={{ width: '100%', height: size }} resizeMode="cover" /> : null;
+  return u ? <Image source={{ uri: u }} style={{ width: '100%', height: size }} resizeMode="cover" /> : <Skeleton height={size} radius={0} />;
 }

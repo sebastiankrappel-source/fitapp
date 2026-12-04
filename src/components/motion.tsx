@@ -10,17 +10,18 @@ const k = (frames: Record<string, Record<string, string | number>>) => [frames] 
 export const anim = StyleSheet.create({
   /** neue Seite: schiebt sich leicht von rechts herein */
   pageIn: {
-    animationKeyframes: k({ '0%': { opacity: 0, transform: 'translateX(28px)' }, '100%': { opacity: 1, transform: 'translateX(0px)' } }),
+    animationKeyframes: k({ '0%': { opacity: 0, transform: 'translateX(28px)' }, '100%': { opacity: 1, transform: 'none' } }),
     animationDuration: '260ms',
     animationTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-    animationFillMode: 'both',
+    // nach der Animation keine Verschiebung behalten (sonst rutschen feste Overlays mit)
+    animationFillMode: 'backwards',
   } as object,
   /** Tab gewechselt: leicht von unten einblenden */
   fadeUp: {
-    animationKeyframes: k({ '0%': { opacity: 0, transform: 'translateY(10px)' }, '100%': { opacity: 1, transform: 'translateY(0px)' } }),
+    animationKeyframes: k({ '0%': { opacity: 0, transform: 'translateY(10px)' }, '100%': { opacity: 1, transform: 'none' } }),
     animationDuration: '240ms',
     animationTimingFunction: 'ease-out',
-    animationFillMode: 'both',
+    animationFillMode: 'backwards',
   } as object,
   /** Blatt von unten, mit kleinem Federn am Ende */
   sheetUp: {

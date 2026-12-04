@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentProps, ReactNode, useMemo } from 'react';
-import { Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Image, Pressable, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cumulativeDistance, effectiveProfile, gradeFactor, liveGrade, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
@@ -9,6 +9,7 @@ import { useRecorder } from '@/lib/recorder';
 import { useSensors } from '@/lib/sensors';
 import { SPORTS } from '@/lib/sports';
 import { MapLayer, RunSettings, SportType, useStore, Workout } from '@/lib/store';
+import { BottomSheet } from './feedback';
 import { layerPreview, LAYERS } from './MapTrack';
 
 /** Farben der Laufansicht (dunkel wie in der Strava-App, unabhängig vom App-Design) */
@@ -136,10 +137,11 @@ export function RoundBtn({ icon, onPress, label, size = 42, active }: { icon: Io
       onPress={onPress}
       accessibilityLabel={label}
       hitSlop={6}
-      style={{
+      style={({ pressed }) => ({
         width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: 'rgba(24,24,26,0.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
-      }}
+        backgroundColor: 'rgba(24,24,26,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
+        backdropFilter: 'blur(12px)', transform: [{ scale: pressed ? 0.9 : 1 }], transitionProperty: 'transform', transitionDuration: '120ms',
+      }) as object}
     >
       <Ionicons name={icon} size={size * 0.48} color={active ? K.orange : K.text} />
     </Pressable>
@@ -239,26 +241,12 @@ export function Pill({ title, icon, onPress, light, outline, style }: { title: s
   );
 }
 
-/** Dunkles Blatt von unten mit Griff, Titel und X */
+/** Dunkles Blatt von unten mit Griff, Titel und X (federt hoch, nach unten wischen schließt) */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  const insets = useSafeAreaInsets();
-  if (!open) return null;
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 60 }}>
-      <Pressable onPress={onClose} accessibilityLabel="Schließen" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%', backgroundColor: K.sheet, borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingBottom: insets.bottom + 8 }}>
-        <View style={{ alignItems: 'center', paddingTop: 8 }}>
-          <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: '#48484A' }} />
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 }}>
-          <Text style={{ flex: 1, color: K.text, fontSize: 18, fontWeight: '700' }}>{title}</Text>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Schließen" style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: K.raised, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="close" size={20} color={K.text} />
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>{children}</ScrollView>
-      </View>
-    </View>
+    <BottomSheet open={open} onClose={onClose} title={title} dark>
+      {children}
+    </BottomSheet>
   );
 }
 

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { minMax } from '@/lib/format';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
 import type { Point } from '@/lib/analysis';
@@ -44,6 +44,9 @@ export function LineChart({
   xRange?: [number, number];
 }) {
   const [width, setWidth] = useState(0);
+  // Ohne eigenes onScrub: Finger über die Kurve → Wert und Stelle direkt anzeigen
+  const [touch, setTouch] = useState<number | null>(null);
+  const hide = useRef<ReturnType<typeof setTimeout> | null>(null);
   const left = 38;
   const bottom = 20;
   const top = 8;
@@ -72,22 +75,31 @@ export function LineChart({
   const clampY = (y: number) => Math.min(top + h, Math.max(top, y));
 
   const scrub = (px: number) => {
-    if (!onScrub) return;
     const f = Math.min(1, Math.max(0, (px - left) / w));
-    onScrub(minX + f * (maxX - minX));
+    const x = minX + f * (maxX - minX);
+    if (onScrub) onScrub(x);
+    else {
+      if (hide.current) clearTimeout(hide.current);
+      setTouch(x);
+    }
   };
-  const responder = onScrub
-    ? {
-        onStartShouldSetResponder: () => true,
-        onMoveShouldSetResponder: () => true,
-        onResponderGrant: (e: { nativeEvent: { locationX: number } }) => scrub(e.nativeEvent.locationX),
-        onResponderMove: (e: { nativeEvent: { locationX: number } }) => scrub(e.nativeEvent.locationX),
-        onResponderTerminationRequest: () => false,
-      }
-    : {};
+  const release = () => {
+    if (onScrub) return;
+    hide.current = setTimeout(() => setTouch(null), 1500);
+  };
+  const responder = {
+    onStartShouldSetResponder: () => true,
+    onMoveShouldSetResponder: () => true,
+    onResponderGrant: (e: { nativeEvent: { locationX: number } }) => scrub(e.nativeEvent.locationX),
+    onResponderMove: (e: { nativeEvent: { locationX: number } }) => scrub(e.nativeEvent.locationX),
+    onResponderRelease: release,
+    onResponderTerminate: release,
+    onResponderTerminationRequest: () => !onScrub,
+  };
+  const cur = cursorX ?? touch;
   const cursorPoint =
-    cursorX !== undefined && cursorX !== null && cursorX >= minX && cursorX <= maxX
-      ? points.reduce((b, p) => (Math.abs(p.x - cursorX) < Math.abs(b.x - cursorX) ? p : b), points[0])
+    cur !== undefined && cur !== null && cur >= minX && cur <= maxX
+      ? points.reduce((b, p) => (Math.abs(p.x - cur) < Math.abs(b.x - cur) ? p : b), points[0])
       : null;
 
   const yTicks = [minY + pad, (minY + maxY) / 2, maxY - pad];
@@ -154,6 +166,18 @@ export function LineChart({
             </>
           )}
         </Svg>
+      )}
+      {!onScrub && cursorPoint && width > 0 && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute', top: 0, left: Math.min(Math.max(sx(cursorPoint.x) - 60, left), width - 124), width: 120,
+            backgroundColor: colors.text, borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8, alignItems: 'center',
+          }}
+        >
+          <Text style={{ color: colors.card, fontWeight: '800', fontSize: 14 }}>{formatY(cursorPoint.y)}</Text>
+          <Text style={{ color: colors.card, fontSize: 11, opacity: 0.8 }}>{formatX(cursorPoint.x)}</Text>
+        </View>
       )}
     </View>
   );
