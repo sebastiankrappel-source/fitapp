@@ -4,6 +4,7 @@ import { Image, Platform, Pressable, Text, View } from 'react-native';
 
 import { MapLayer, MapOverlay, useStore } from '@/lib/store';
 import { activeSources, LAYERS, OVERLAYS, precacheAreas, previewTiles, TileSource } from './mapLayers';
+import { tileSource } from './tileSource';
 import { tap } from './motion';
 import { colors } from './ui';
 
@@ -13,7 +14,7 @@ function Thumb({ sources, here, on, accent, bg, icon }: { sources: TileSource[];
   return (
     <View style={{ width: SIZE, height: SIZE, borderRadius: 14, overflow: 'hidden', borderWidth: 2.5, borderColor: on ? accent : 'transparent', backgroundColor: bg }}>
       {previewTiles(sources, here, SIZE).map((t) => (
-        <Image key={t.key} source={{ uri: t.url }} style={{ position: 'absolute', left: t.x, top: t.y, width: t.size, height: t.size, opacity: t.opacity }} />
+        <Image key={t.key} source={tileSource(t.url)} style={{ position: 'absolute', left: t.x, top: t.y, width: t.size, height: t.size, opacity: t.opacity }} />
       ))}
       {icon && (
         <View style={{ position: 'absolute', right: 5, bottom: 5, width: 24, height: 24, borderRadius: 12, backgroundColor: on ? accent : 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>

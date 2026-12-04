@@ -7,6 +7,7 @@ import { TrackPoint, useStore } from '@/lib/store';
 import { openSheet } from './feedback';
 import { LayerPicker } from './LayerPicker';
 import { LAYERS, OVERLAYS, project, TILE, tilesFor } from './mapLayers';
+import { tileSource } from './tileSource';
 import Ionicons2 from '@expo/vector-icons/Ionicons';
 import { anim } from './motion';
 import { FIXED } from './fixed';
@@ -107,6 +108,29 @@ export const MapTrack = memo(function MapTrack({
   }, [own, others, plan, extra]);
   const pts = { length: box?.n ?? 0 };
 
+  // iPhone-App: zwei Finger auseinander/zusammen = zoomen (im Browser übernimmt das der Effekt weiter unten)
+  const origin = useRef({ x: 0, y: 0 });
+  const lastTap = useRef({ t: 0, x: 0, y: 0 });
+  const nativePinch = (touches: readonly { pageX: number; pageY: number }[]) => {
+    if (Platform.OS === 'web' || !interactiveRef.current || touches.length < 2) return false;
+    const o = origin.current;
+    const a = { x: touches[0].pageX - o.x, y: touches[0].pageY - o.y };
+    const b = { x: touches[1].pageX - o.x, y: touches[1].pageY - o.y };
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const p = pinch.current;
+    if (!p) {
+      pinch.current = { d0: d, fx: mx, fy: my, k: 1, tx: 0, ty: 0 };
+      pinched.current = true;
+      setPinchView({ k: 1, fx: mx, fy: my, tx: 0, ty: 0 });
+      return true;
+    }
+    p.k = Math.max(1 / 16, Math.min(16, d / p.d0));
+    p.tx = mx - p.fx;
+    p.ty = my - p.fy;
+    setPinchView({ k: p.k, fx: p.fx, fy: p.fy, tx: p.tx, ty: p.ty });
+    return true;
+  };
   const responder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -114,16 +138,40 @@ export const MapTrack = memo(function MapTrack({
       onPanResponderGrant: () => {
         drag.current.moved = false;
         pinched.current = false;
+        // iPhone-App: Lage der Karte auf dem Bildschirm merken (für zwei Finger)
+        if (Platform.OS !== 'web') (rootRef.current as Measurable | null)?.measure?.((_x, _y, _w, _h, px, py) => (origin.current = { x: px, y: py }));
         // Beim Verschieben bleibt die Karte stehen, statt weiter der Position zu folgen
         if (interactiveRef.current && followRef.current && !anchorRef.current) setAnchor(followRef.current);
       },
-      onPanResponderMove: (_, g) => {
+      onPanResponderTerminationRequest: () => !pinch.current,
+      onPanResponderMove: (e, g) => {
         if (Math.abs(g.dx) + Math.abs(g.dy) > 6) drag.current.moved = true;
+        if (nativePinch(e.nativeEvent.touches)) return;
         if (pinch.current || pinched.current) return;
         if (interactiveRef.current) setPan({ x: drag.current.x + g.dx, y: drag.current.y + g.dy });
       },
       onPanResponderRelease: (e, g) => {
+        if (pinch.current && Platform.OS !== 'web') {
+          const p = pinch.current;
+          pinch.current = null;
+          const l = Math.log2(p.k);
+          const d = l > 0 ? Math.floor(l + 0.65) : -Math.floor(-l + 0.65);
+          applyRef.current(d, p.fx + p.tx, p.fy + p.ty, p.tx, p.ty);
+          setPinchView(null);
+          return;
+        }
         if (pinched.current) return;
+        // iPhone-App: zweimal tippen = näher heran
+        if (Platform.OS !== 'web' && interactiveRef.current && !drag.current.moved) {
+          const now = Date.now();
+          const x = e.nativeEvent.pageX - origin.current.x, y = e.nativeEvent.pageY - origin.current.y;
+          if (now - lastTap.current.t < 300 && Math.hypot(x - lastTap.current.x, y - lastTap.current.y) < 30) {
+            lastTap.current = { t: 0, x: 0, y: 0 };
+            applyRef.current(1, x, y);
+            return;
+          }
+          lastTap.current = { t: now, x, y };
+        }
         if (!drag.current.moved && !tapRef.current && !interactiveRef.current && openRef.current) {
           openRef.current();
           return;
@@ -336,7 +384,7 @@ export const MapTrack = memo(function MapTrack({
     content = (
       <>
         {tiles.map((t) => (
-          <Image key={t.key} source={{ uri: t.url }} style={{ position: 'absolute', left: t.x, top: t.y, width: t.size, height: t.size, opacity: t.opacity }} />
+          <Image key={t.key} source={tileSource(t.url)} style={{ position: 'absolute', left: t.x, top: t.y, width: t.size, height: t.size, opacity: t.opacity }} />
         ))}
         <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
           <G transform={`translate(${pan.x},${pan.y})`}>
@@ -450,6 +498,8 @@ export const MapTrack = memo(function MapTrack({
     </View>
   );
 });
+
+type Measurable = { measure?: (cb: (x: number, y: number, w: number, h: number, px: number, py: number) => void) => void };
 
 /** Vollbild-Karte: im Browser eine feste Ebene, in der iPhone-App ein eigenes Fenster über allem. */
 function FullLayer({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
