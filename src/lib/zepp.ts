@@ -2,7 +2,14 @@
 // (Profil › Einstellungen › Konto › Daten exportieren). Gelesen werden Schritte, Schlaf, Puls, Sport und Gewicht.
 // Spaltennamen werden tolerant gesucht, weil sie je nach App-Version leicht anders heißen.
 
+import { inflateSync, strFromU8 } from 'fflate';
+import { Platform } from 'react-native';
+
+import { pickFilesNative } from './nativeFiles';
 import { BodyWeight, SleepEntry, SportType, Workout } from './store';
+
+/** Eine gewählte Datei: Name und Inhalt als Bytes (Browser und iPhone-App gleich). */
+export type PickedFile = { name: string; bytes: () => Promise<Uint8Array> };
 
 export type ZeppResult = {
   steps: Record<string, number>;
@@ -18,15 +25,14 @@ type Csv = { name: string; text: string };
 const u16 = (v: DataView, o: number) => v.getUint16(o, true);
 const u32 = (v: DataView, o: number) => v.getUint32(o, true);
 
-async function readZip(file: File): Promise<Csv[]> {
-  const buf = new DataView(await file.arrayBuffer());
+function readZip(file: { name: string }, bytes: Uint8Array): Csv[] {
+  const buf = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
   for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (u32(buf, i) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw new Error(`${file.name} ist keine gültige ZIP-Datei.`);
   const cdSize = u32(buf, eocd + 12);
   let p = u32(buf, eocd + 16);
   const end = p + cdSize;
-  const dec = new TextDecoder();
   const out: Csv[] = [];
   while (p < end && u32(buf, p) === 0x02014b50) {
     const flags = u16(buf, p + 8);
@@ -34,18 +40,14 @@ async function readZip(file: File): Promise<Csv[]> {
     const comp = u32(buf, p + 20);
     const nameLen = u16(buf, p + 28), extraLen = u16(buf, p + 30), commentLen = u16(buf, p + 32);
     const local = u32(buf, p + 42);
-    const name = dec.decode(new Uint8Array(buf.buffer, p + 46, nameLen));
+    const name = strFromU8(bytes.subarray(p + 46, p + 46 + nameLen));
     p += 46 + nameLen + extraLen + commentLen;
     if (!/\.csv$/i.test(name)) continue;
     if (flags & 1)
       throw new Error('Die ZIP-Datei ist mit einem Passwort geschützt. Entpacke sie zuerst (in der Dateien-App lange drücken › Entpacken, Passwort aus der Zepp-Mail) und wähle dann die CSV-Dateien aus.');
     const start = local + 30 + u16(buf, local + 26) + u16(buf, local + 28);
-    const raw = new Blob([new Uint8Array(buf.buffer, start, comp)]);
-    const text =
-      method === 8
-        ? await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)).text()
-        : await raw.text();
-    out.push({ name, text });
+    const raw = bytes.subarray(start, start + comp);
+    out.push({ name, text: strFromU8(method === 8 ? inflateSync(raw) : raw) });
   }
   return out;
 }
@@ -79,11 +81,11 @@ const SPORT_MAP: Record<string, SportType> = {
   '52': 'strength', '60': 'yoga', '61': 'pilates',
 };
 
-export async function importZepp(files: File[]): Promise<ZeppResult> {
+export async function importZepp(files: PickedFile[]): Promise<ZeppResult> {
   const csvs: Csv[] = [];
   for (const f of files) {
-    if (/\.zip$/i.test(f.name)) csvs.push(...(await readZip(f)));
-    else if (/\.csv$/i.test(f.name)) csvs.push({ name: f.name, text: await f.text() });
+    if (/\.zip$/i.test(f.name)) csvs.push(...readZip(f, await f.bytes()));
+    else if (/\.csv$/i.test(f.name)) csvs.push({ name: f.name, text: strFromU8(await f.bytes()) });
   }
   if (!csvs.length) throw new Error('Keine CSV-Dateien gefunden. Wähle die ZIP-Datei oder die CSV-Dateien aus dem Zepp-Export.');
   const res: ZeppResult = { steps: {}, sleep: [], rhr: {}, workouts: [], weights: [], files: [] };
@@ -147,7 +149,8 @@ export async function importZepp(files: File[]): Promise<ZeppResult> {
   return res;
 }
 
-export function pickFiles(): Promise<File[]> {
+export function pickFiles(): Promise<PickedFile[]> {
+  if (Platform.OS !== 'web') return pickFilesNative(['application/zip', 'text/csv', 'text/comma-separated-values', 'public.zip-archive', 'public.comma-separated-values-text']);
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -156,7 +159,7 @@ export function pickFiles(): Promise<File[]> {
     input.style.display = 'none';
     document.body.appendChild(input);
     input.onchange = () => {
-      resolve([...(input.files ?? [])]);
+      resolve([...(input.files ?? [])].map((f) => ({ name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) })));
       input.remove();
     };
     input.click();

@@ -176,6 +176,8 @@ export type Profile = {
   restHr: number;
   /** Körpergröße in cm, für den Grundumsatz. 0/leer = Schätzung */
   heightCm?: number;
+  /** Eigene Pulszonen: ab welchem Puls Zone 1 bis 5 beginnt. Leer = automatisch aus dem Maximalpuls */
+  hrZones?: number[];
 };
 
 export type AppData = {

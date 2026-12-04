@@ -9,7 +9,7 @@ import { RunLive } from '@/components/RunLive';
 import { SensorCard } from '@/components/SensorCard';
 import { StrengthEditor } from '@/components/StrengthEditor';
 import { Button, Chip, colors, confirmAction, EmptyState, Screen, StatTile, styles } from '@/components/ui';
-import { effectiveProfile, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
+import { effectiveProfile, ZONES, zoneIndex, zoneStarts } from '@/lib/analysis';
 import { fmt, formatDuration, formatKm, formatPace } from '@/lib/format';
 import { useRecorder } from '@/lib/recorder';
 import { useSensors } from '@/lib/sensors';
@@ -42,9 +42,9 @@ export default function RecordScreen() {
 
   const sport = SPORTS[w.type];
   const paused = !!w.pausedAt;
-  const maxHr = maxHrOf(effectiveProfile(data));
+  const starts = zoneStarts(effectiveProfile(data));
   const bpm = sensors.status === 'connected' ? sensors.bpm : null;
-  const zone = bpm ? ZONES[zoneIndex(bpm, maxHr)] : null;
+  const zone = bpm ? ZONES[zoneIndex(bpm, starts)] : null;
   const avgSpeed = rec.elapsed > 0 ? rec.distance / rec.elapsed : 0;
 
   const finish = () => {
@@ -124,7 +124,7 @@ export default function RecordScreen() {
                   height: 8,
                   borderRadius: 4,
                   backgroundColor: z.color,
-                  opacity: ZONES[zoneIndex(bpm!, maxHr)] === z ? 1 : 0.2,
+                  opacity: ZONES[zoneIndex(bpm!, starts)] === z ? 1 : 0.2,
                 }}
                 accessibilityLabel={`Zone ${i + 1}`}
               />

@@ -104,7 +104,7 @@ export default function MapScreen() {
   return (
     <>
       <Stack.Screen options={{ title: w.name }} />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 10, gap: 10 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 10, gap: 10 }} contentInsetAdjustmentBehavior="automatic">
         <MapTrack
           track={w.track}
           height={mapH}

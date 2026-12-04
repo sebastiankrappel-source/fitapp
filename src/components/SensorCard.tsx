@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Switch, Text, View } from 'react-native';
 
-import { maxHrOf, effectiveProfile, ZONES, zoneIndex } from '@/lib/analysis';
+import { effectiveProfile, ZONES, zoneIndex, zoneStarts } from '@/lib/analysis';
 import { useSensors } from '@/lib/sensors';
 import { useStore } from '@/lib/store';
 import { Button, Card, colors, styles } from './ui';
@@ -10,8 +10,7 @@ import { Button, Card, colors, styles } from './ui';
 export function SensorCard({ compact }: { compact?: boolean }) {
   const s = useSensors();
   const { data } = useStore();
-  const maxHr = maxHrOf(effectiveProfile(data));
-  const zone = s.bpm ? ZONES[zoneIndex(s.bpm, maxHr)] : null;
+  const zone = s.bpm ? ZONES[zoneIndex(s.bpm, zoneStarts(effectiveProfile(data)))] : null;
 
   return (
     <Card>

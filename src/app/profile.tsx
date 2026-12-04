@@ -7,7 +7,7 @@ import { Button, Card, Chip, colors, confirmAction, NumberField, Screen, Section
 import { pickBackup, restorePhotos, saveBackup, useBackupPhotos } from '@/lib/backup';
 import { listSnapshots, loadSnapshot, Snapshot } from '@/lib/db';
 import { parseBackup } from '@/lib/backup';
-import { effectiveProfile, maxHrOf, ZONES } from '@/lib/analysis';
+import { customZones, effectiveProfile, maxHrOf, ZONES, zoneStarts } from '@/lib/analysis';
 import { dateKey, fmt, formatDay } from '@/lib/format';
 import { Profile, useStore, WeekGoals } from '@/lib/store';
 
@@ -15,6 +15,9 @@ export default function ProfileScreen() {
   const { data, update } = useStore();
   const p = data.profile;
   const maxHr = maxHrOf(p);
+  const starts = zoneStarts(p);
+  const ownZones = p.hrZones !== undefined;
+  const zonesValid = !ownZones || customZones(p);
   const weight = effectiveProfile(data).weightKg;
   const hasBodyWeight = data.bodyWeights.length > 0;
 
@@ -211,17 +214,46 @@ export default function ProfileScreen() {
 
       <SectionTitle>Deine Pulszonen</SectionTitle>
       <Card>
+        <Segmented
+          options={[
+            { value: 'auto', label: 'Automatisch' },
+            { value: 'own', label: 'Eigene Zonen' },
+          ]}
+          value={ownZones ? 'own' : 'auto'}
+          onChange={(v) => set({ hrZones: v === 'own' ? [...starts] : undefined })}
+        />
         {ZONES.map((z, i) => (
           <View key={z.name} style={styles.row}>
             <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: z.color }} />
             <Text style={[styles.text, { flex: 1 }]}>
               {z.name} · {z.label}
             </Text>
-            <Text style={styles.text}>
-              {Math.round(z.from * maxHr)}–{i < ZONES.length - 1 ? Math.round(ZONES[i + 1].from * maxHr) - 1 : maxHr} bpm
-            </Text>
+            {ownZones ? (
+              <View style={[styles.row, { gap: 6 }]}>
+                <Text style={styles.muted}>ab</Text>
+                <View style={{ width: 70 }}>
+                  <NumberField
+                    value={p.hrZones![i] ?? 0}
+                    integer
+                    onChange={(bpm) => set({ hrZones: ZONES.map((_, k) => (k === i ? bpm : p.hrZones![k] ?? 0)) })}
+                  />
+                </View>
+                <Text style={styles.muted}>bpm</Text>
+              </View>
+            ) : (
+              <Text style={styles.text}>
+                {starts[i]}–{i < ZONES.length - 1 ? starts[i + 1] - 1 : maxHr} bpm
+              </Text>
+            )}
           </View>
         ))}
+        <Text style={[styles.muted, { fontSize: 12, color: zonesValid ? colors.muted : colors.danger }]}>
+          {!ownZones
+            ? 'Berechnet aus deinem Maximalpuls (50, 60, 70, 80 und 90 %). Mit „Eigene Zonen“ legst du selbst fest, ab welchem Puls jede Zone beginnt, z. B. aus einem Leistungstest.'
+            : zonesValid
+              ? 'Deine Werte gelten für alle Auswertungen und den Pulszonen-Hinweis beim Laufen.'
+              : 'Die Werte müssen von Zone 1 bis Zone 5 ansteigen. Bis dahin rechnet die App mit den automatischen Zonen.'}
+        </Text>
       </Card>
     </Screen>
   );

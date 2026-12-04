@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
-import { bestEfforts, cumulativeDistance, downsample, elevation, gradeAdjusted, Point, speedSeries, ZONES } from '@/lib/analysis';
+import { bestEfforts, cumulativeDistance, downsample, elevation, gradeAdjusted, Point, speedSeries, zoneBands } from '@/lib/analysis';
 import { routeHistory } from '@/lib/fitness';
 import { shoeKm } from '@/lib/shoes';
 import { dateKey, fmt, formatDuration, formatKm, formatPace, formatShort } from '@/lib/format';
@@ -110,7 +110,7 @@ export function ElevationCard({ w }: { w: Workout }) {
 }
 
 /** Tempo, Puls und Höhe übereinander. Antippen oder Ziehen zeigt die Stelle auf der Karte. */
-export function RunTimeline({ w, color, maxHr }: { w: Workout; color: string; maxHr: number }) {
+export function RunTimeline({ w, color, maxHr, starts }: { w: Workout; color: string; maxHr: number; starts: number[] }) {
   const pace = SPORTS[w.type].pace;
   const [cursor, setCursor] = useState<number | null>(null);
   const cum = useMemo(() => cumulativeDistance(w.track), [w.track]);
@@ -196,7 +196,7 @@ export function RunTimeline({ w, color, maxHr }: { w: Workout; color: string; ma
               formatX={fmtT}
               cursorX={cursor} xRange={xr}
               onScrub={setCursor}
-              bands={ZONES.map((z, k) => ({ from: z.from * maxHr, to: (ZONES[k + 1]?.from ?? 1.1) * maxHr, color: z.color }))}
+              bands={zoneBands(starts, maxHr)}
             />
           </>
         )}

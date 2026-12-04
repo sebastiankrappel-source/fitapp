@@ -3,7 +3,7 @@ import { ComponentProps, ReactNode, useMemo } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { cumulativeDistance, effectiveProfile, gradeFactor, liveGrade, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
+import { cumulativeDistance, effectiveProfile, gradeFactor, liveGrade, ZONES, zoneIndex, zoneStarts } from '@/lib/analysis';
 import { fmt, formatKm, formatPace } from '@/lib/format';
 import { announceEvery, announceSay, announceText, ANNOUNCE_EVERY, ANNOUNCE_SAY_LABELS, everyLabel } from '@/lib/announce';
 import { useRecorder } from '@/lib/recorder';
@@ -70,8 +70,7 @@ export function useRunValues(w: Workout | null, type: SportType) {
   const elapsed = w ? rec.elapsed : 0;
   const distance = w ? rec.distance : 0;
   const bpm = sensors.status === 'connected' ? sensors.bpm : null;
-  const maxHr = maxHrOf(effectiveProfile(data));
-  const zi = bpm ? zoneIndex(bpm, maxHr) : -1;
+  const zi = bpm ? zoneIndex(bpm, zoneStarts(effectiveProfile(data))) : -1;
 
   // Kilometer-Zwischenzeiten: nur alle 5 GPS-Punkte neu rechnen
   const n5 = w ? Math.floor(w.track.length / 5) : 0;

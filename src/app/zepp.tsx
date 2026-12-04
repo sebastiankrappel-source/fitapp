@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, Text } from 'react-native';
+import { Text } from 'react-native';
 
 import { SecLabel } from '@/components/Daily';
 import { Button, Card, colors, Screen, styles } from '@/components/ui';
@@ -72,7 +72,7 @@ export default function ZeppScreen() {
           3. Mit Passwort: ZIP in der Dateien-App sichern, lange drücken › Entpacken, Passwort eingeben. Dann hier die CSV-Dateien wählen (mehrere auf einmal geht).{'\n'}
           4. Ohne Passwort: einfach die ZIP-Datei wählen.
         </Text>
-        <Button title={busy ? 'Lese …' : 'Dateien wählen'} icon="document-outline" onPress={run} disabled={busy || Platform.OS !== 'web'} />
+        <Button title={busy ? 'Lese …' : 'Dateien wählen'} icon="document-outline" onPress={run} disabled={busy} />
         {msg && <Text style={{ color: msg.ok ? colors.success : colors.danger, fontWeight: '600' }}>{msg.text}</Text>}
         <Text style={[styles.muted, { fontSize: 12 }]}>
           Gelesen werden Schritte, Schlaf mit Phasen, Ruhepuls (aus den Nachtwerten), Trainings (Dauer und Strecke, ohne GPS-Spur) und Gewicht. Doppelte Trainings werden erkannt. Alles bleibt auf deinem Handy.

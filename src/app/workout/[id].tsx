@@ -42,7 +42,9 @@ import {
   trackDistance,
   trainingLoad,
   ZONES,
+  zoneBands,
   zoneSeconds,
+  zoneStarts,
 } from '@/lib/analysis';
 import { workoutStrain } from '@/lib/daily';
 import { dateKey, fmt, formatDay, formatDuration, formatKm, formatPace } from '@/lib/format';
@@ -94,7 +96,8 @@ export default function WorkoutAnalysisScreen() {
   const maxHr = maxHrOf(profile);
   const seconds = activeSeconds(w);
   const hr = hrStats(w.hr);
-  const zones = zoneSeconds(w.hr, maxHr);
+  const starts = zoneStarts(profile);
+  const zones = zoneSeconds(w.hr, starts);
   const zoneTotal = zones.reduce((a, b) => a + b, 0);
   const load = w.hr.length ? trainingLoad(w.hr, profile) : null;
   const kcal = calories(w, profile, hr?.avg);
@@ -339,7 +342,7 @@ export default function WorkoutAnalysisScreen() {
 
         {tab === 'diagramme' && (
           <>
-            {hasTrack && <RunTimeline w={w} color={sport.color} maxHr={maxHr} />}
+            {hasTrack && <RunTimeline w={w} color={sport.color} maxHr={maxHr} starts={starts} />}
             {w.hr.length > 1 && (
               <>
                 <SectionTitle>Herzfrequenz</SectionTitle>
@@ -348,11 +351,7 @@ export default function WorkoutAnalysisScreen() {
                     points={downsample(w.hr.map((s) => ({ x: s.t, y: s.bpm })))}
                     color={colors.danger}
                     formatX={minutes}
-                    bands={ZONES.map((z, i) => ({
-                      from: z.from * maxHr,
-                      to: (ZONES[i + 1]?.from ?? 1.1) * maxHr,
-                      color: z.color,
-                    }))}
+                    bands={zoneBands(starts, maxHr)}
                   />}
                   <Text style={styles.h2}>Zeit in Pulszonen</Text>
                   {ZONES.map((z, i) => (
@@ -360,7 +359,7 @@ export default function WorkoutAnalysisScreen() {
                       <View style={[styles.row, { justifyContent: 'space-between' }]}>
                         <Text style={styles.muted}>
                           <Text style={{ color: z.color, fontWeight: '700' }}>{z.name}</Text> {z.label} ·{' '}
-                          {Math.round(z.from * maxHr)}+ bpm
+                          {starts[i]}+ bpm
                         </Text>
                         <Text style={styles.muted}>
                           {formatDuration(zones[i])} · {zoneTotal ? Math.round((zones[i] / zoneTotal) * 100) : 0} %
