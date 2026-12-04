@@ -1,16 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentProps, ReactNode, useMemo } from 'react';
-import { Image, Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cumulativeDistance, effectiveProfile, gradeFactor, liveGrade, maxHrOf, ZONES, zoneIndex } from '@/lib/analysis';
 import { fmt, formatKm, formatPace } from '@/lib/format';
+import { announceEvery, announceSay, announceText, ANNOUNCE_EVERY, ANNOUNCE_SAY_LABELS, everyLabel } from '@/lib/announce';
 import { useRecorder } from '@/lib/recorder';
+import { speak } from '@/lib/speak';
 import { useSensors } from '@/lib/sensors';
 import { SPORTS } from '@/lib/sports';
-import { MapLayer, RunSettings, SportType, useStore, Workout } from '@/lib/store';
+import { RunSettings, SportType, useStore, Workout } from '@/lib/store';
 import { BottomSheet } from './feedback';
-import { layerPreview, LAYERS } from './MapTrack';
+import { LayerPicker } from './LayerPicker';
 
 /** Farben der Laufansicht (dunkel wie in der Strava-App, unabhängig vom App-Design) */
 export const K = {
@@ -280,24 +282,9 @@ export function DarkChip({ label, active, onPress }: { label: string; active?: b
 
 /** „Kartentypen“: Standard, Satellit, Hybrid mit kleinem Vorschaubild */
 export function LayersSheet({ open, onClose, here }: { open: boolean; onClose: () => void; here?: { lat: number; lon: number } }) {
-  const { data, update } = useStore();
   return (
     <Sheet open={open} onClose={onClose} title="Kartentypen">
-      <View style={{ flexDirection: 'row', gap: 16 }}>
-        {(Object.keys(LAYERS) as MapLayer[]).map((k) => {
-          const on = (data.mapLayer ?? 'karte') === k;
-          return (
-            <Pressable key={k} onPress={() => update((d) => ({ ...d, mapLayer: k }))} style={{ alignItems: 'center', gap: 6 }} accessibilityState={{ selected: on }}>
-              <View style={{ width: 72, height: 72, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: on ? K.orange : 'transparent', backgroundColor: K.raised }}>
-                {layerPreview(k, here).map((u) => (
-                  <Image key={u} source={{ uri: u }} style={{ position: 'absolute', left: -40, top: -40, width: 152, height: 152 }} />
-                ))}
-              </View>
-              <Text style={{ color: on ? K.orange : K.text, fontSize: 13, fontWeight: on ? '700' : '400' }}>{LAYERS[k].label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <LayerPicker here={here} dark />
     </Sheet>
   );
 }
@@ -308,8 +295,14 @@ export function SettingsSheet({ open, onClose, onSensor, onRoute, hasRoute }: { 
   const sensors = useSensors();
   const s = data.runSettings;
   const set = (patch: Partial<RunSettings>) => update((d) => ({ ...d, runSettings: { ...d.runSettings, ...patch } }));
+  const say = announceSay(s);
+  const ev = announceEvery(s);
+  // Probeansage: 2 Abschnitte bei 5:40 min/km, letzter Abschnitt 5:30
+  const segSec = ev.unit === 'km' ? ev.step * 330 : ev.step * 60;
+  const segDist = ev.unit === 'km' ? ev.step * 1000 : (segSec / 330) * 1000;
+  const sample = announceText({ say, pace: true, dist: segDist * 2, seconds: (segDist * 2 / 1000) * 340, segDist, segSec, bpm: 148, routeLeft: hasRoute ? 2300 : undefined });
   const tiles: { icon: IonName; title: string; status: string; on: boolean; onPress?: () => void }[] = [
-    { icon: 'volume-high-outline', title: 'Audio-Hinweise', status: s.kmAnnounce ? 'Ein: jeder km' : 'Aus', on: s.kmAnnounce, onPress: () => set({ kmAnnounce: !s.kmAnnounce }) },
+    { icon: 'volume-high-outline', title: 'Audio-Hinweise', status: s.kmAnnounce ? `Ein: alle ${everyLabel(s)}` : 'Aus', on: s.kmAnnounce, onPress: () => set({ kmAnnounce: !s.kmAnnounce }) },
     { icon: 'pause-circle-outline', title: 'Auto-Pause', status: s.autoPause ? 'Ein' : 'Aus', on: s.autoPause, onPress: () => set({ autoPause: !s.autoPause }) },
     { icon: 'pulse-outline', title: 'Pulszonen-Hinweis', status: s.zoneAlert ? `Ein: Zone ${s.targetZone + 1}` : 'Aus', on: s.zoneAlert, onPress: () => set({ zoneAlert: !s.zoneAlert }) },
     {
@@ -330,6 +323,23 @@ export function SettingsSheet({ open, onClose, onSensor, onRoute, hasRoute }: { 
           </Pressable>
         ))}
       </View>
+      {s.kmAnnounce && (
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: K.muted, fontSize: 13 }}>Ansage alle</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {ANNOUNCE_EVERY.map((e) => (
+              <DarkChip key={e.key} label={e.label} active={(s.announceEvery ?? 'km:1') === e.key} onPress={() => set({ announceEvery: e.key })} />
+            ))}
+          </View>
+          <Text style={{ color: K.muted, fontSize: 13 }}>Was angesagt wird</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {ANNOUNCE_SAY_LABELS.map((e) => (
+              <DarkChip key={e.key} label={e.label} active={say[e.key]} onPress={() => set({ announceSay: { ...say, [e.key]: !say[e.key] } })} />
+            ))}
+          </View>
+          <DarkChip label="▶ Probeansage" onPress={() => speak(sample)} />
+        </View>
+      )}
       {s.zoneAlert && (
         <View style={{ gap: 8 }}>
           <Text style={{ color: K.muted, fontSize: 13 }}>Zielzone für den Hinweis</Text>

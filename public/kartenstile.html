@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kartenstile zur Auswahl</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f8,#0b0c10);--card:light-dark(#fff,#16181e);--ink:light-dark(#14161b,#f2f3f5);--mut:light-dark(#5d6370,#a3a9b4);--acc:#4f46e5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+h1{font-size:28px;line-height:1.1;margin:8px 0 6px}
+p{color:var(--mut);margin:0 0 14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button{font:600 15px system-ui;border:0;border-radius:12px;padding:10px 14px;background:var(--acc);color:#fff}
+button.sec{background:var(--card);color:var(--ink);border:1px solid color-mix(in srgb,var(--mut) 30%,transparent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border-radius:16px;overflow:hidden;border:1px solid color-mix(in srgb,var(--mut) 20%,transparent)}
+.map{position:relative;height:240px;overflow:hidden;background:#dde3d6}
+.map img{position:absolute;display:block}
+.cap{padding:10px 14px 14px}
+.cap b{font-size:17px}
+.n{display:inline-block;min-width:28px;height:28px;border-radius:14px;background:var(--acc);color:#fff;text-align:center;line-height:28px;font-weight:800;margin-right:8px}
+.cap span{display:block;color:var(--mut);font-size:14px}
+h2{font-size:20px;margin:28px 0 10px}
+</style>
+</head>
+<body>
+<h1>Kartenstile zur Auswahl</h1>
+<p>Alle kostenlos und scharf für das iPhone-Display. Sag mir einfach die Nummern, die du in der App haben willst. Mit „Meine Umgebung“ siehst du die Stile dort, wo du läufst.</p>
+<div class="bar"><button id="me">Meine Umgebung</button><button class="sec" id="z1">Näher</button><button class="sec" id="z2">Weiter weg</button></div>
+<div class="grid" id="base"></div>
+<h2>Zusätzliche Ebenen (über jeder Karte einschaltbar)</h2>
+<div class="grid" id="over"></div>
+<h2>Was es nicht kostenlos gibt</h2>
+<p>Die weltweite Strava-Heatmap (wo alle laufen) gehört Strava und ist nur mit Strava-Abo nutzbar. Stattdessen gibt es deine eigene Heatmap als Ebene (Nr. 13). Lawinen- und Hangneigungskarten gibt es frei nur eingeschränkt, dafür das Gelände-Relief (Nr. 12).</p>
+<script>
+{
+const esri = (s) => (z,x,y) => `https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/${z}/${y}/${x}`;
+const carto = (s) => (z,x,y) => `https://basemaps.cartocdn.com/rastertiles/${s}/${z}/${x}/${y}@2x.png`;
+const BASE = [
+ {n:1,t:'Bisher (OpenStreetMap)',d:'So sieht die Karte heute in der App aus.',u:(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`},
+ {n:2,t:'Modern hell',d:'Klar und ruhig, Straßen und Wege gut lesbar, gestochen scharf. Vorschlag als neue Standardkarte.',u:carto('voyager'),hd:1},
+ {n:3,t:'Minimal hell',d:'Sehr dezent, deine Strecke steht im Vordergrund.',u:carto('light_all'),hd:1},
+ {n:4,t:'Dunkel',d:'Für den dunklen Modus und Läufe am Abend.',u:carto('dark_all'),hd:1},
+ {n:5,t:'Satellit',d:'Luftbild in hoher Auflösung.',u:esri('World_Imagery'),zplus:1},
+ {n:6,t:'Hybrid',d:'Luftbild mit Straßen und Ortsnamen.',u:esri('World_Imagery'),over:[esri('Reference/World_Transportation'),esri('Reference/World_Boundaries_and_Places')],zplus:1},
+ {n:7,t:'Gelände (Topo)',d:'Höhenlinien, Wanderwege, Hügel. Gut für Trail und Berg.',u:(z,x,y)=>`https://a.tile.opentopomap.org/${z}/${x}/${y}.png`,zplus:1},
+ {n:8,t:'Outdoor',d:'Topografische Karte mit Relief und Wald.',u:esri('World_Topo_Map'),zplus:1},
+ {n:9,t:'Rad',d:'Radwege und Radrouten hervorgehoben (CyclOSM).',u:(z,x,y)=>`https://a.tile-cyclosm.openstreetmap.fr/cyclosm/${z}/${x}/${y}.png`,zplus:1},
+];
+const OVER = [
+ {n:10,t:'Wanderwege',d:'Markierte Wanderrouten über der Karte.',u:carto('voyager'),hd:1,over:[(z,x,y)=>`https://tile.waymarkedtrails.org/hiking/${z}/${x}/${y}.png`]},
+ {n:11,t:'Winter (Pisten, Loipen)',d:'Skipisten und Langlaufloipen (in der Vorschau nur in Skigebieten sichtbar).',u:carto('voyager'),hd:1,over:[(z,x,y)=>`https://tiles.opensnowmap.org/pistes/${z}/${x}/${y}.png`]},
+ {n:12,t:'Gelände-Relief',d:'Schattierte Berge und Täler über jeder Karte.',u:carto('voyager'),hd:1,over:[esri('Elevation/World_Hillshade')],overOpacity:.45},
+ {n:13,t:'Meine Heatmap',d:'Alle deiner eigenen Strecken als Ebene (aus deinen Daten in der App, hier nicht in der Vorschau).',u:carto('voyager'),hd:1,mine:1},
+];
+let lat=49.399,lon=8.715,z=14;
+const proj=(la,lo,z)=>{const n=256*2**z,r=la*Math.PI/180;return{x:(lo+180)/360*n,y:(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n}};
+function draw(box,s){
+  const W=box.clientWidth,H=box.clientHeight;
+  // zplus: eine Zoomstufe mehr laden und halb so groß zeichnen = scharf auf Retina; hd: @2x-Kacheln
+  const zz=z+(s.zplus?1:0),ts=s.zplus?128:256;
+  const c=proj(lat,lon,zz),cx=c.x*ts/256,cy=c.y*ts/256;
+  const left=cx-W/2,top=cy-H/2;let h='';
+  const urls=[s.u,...(s.over||[])];
+  for(let tx=Math.floor(left/ts);tx<=Math.floor((left+W)/ts);tx++)for(let ty=Math.floor(top/ts);ty<=Math.floor((top+H)/ts);ty++)
+    urls.forEach((u,i)=>{h+=`<img loading="lazy" style="left:${tx*ts-left}px;top:${ty*ts-top}px;width:${ts}px;height:${ts}px;${i&&s.overOpacity?'opacity:'+s.overOpacity:''}" src="${u(zz,tx,ty)}" alt="">`});
+  if(s.mine)h+=`<svg style="position:absolute;inset:0" width="${W}" height="${H}"><path d="M${W*.15} ${H*.8} C ${W*.3} ${H*.2}, ${W*.6} ${H*.9}, ${W*.85} ${H*.25}" stroke="#f97316" stroke-width="5" fill="none" opacity=".75"/><path d="M${W*.1} ${H*.4} C ${W*.4} ${H*.5}, ${W*.5} ${H*.1}, ${W*.9} ${H*.6}" stroke="#f97316" stroke-width="5" fill="none" opacity=".5"/></svg>`;
+  box.innerHTML=h;
+}
+function render(){
+  for(const [id,list] of [['base',BASE],['over',OVER]]){
+    const g=document.getElementById(id);
+    g.innerHTML=list.map(s=>`<div class="card"><div class="map" data-n="${s.n}"></div><div class="cap"><b><span class="n">${s.n}</span>${s.t}</b><span>${s.d}</span></div></div>`).join('');
+    list.forEach(s=>draw(g.querySelector(`[data-n="${s.n}"]`),s));
+  }
+}
+render();
+document.getElementById('me').onclick=()=>navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{lat=p.coords.latitude;lon=p.coords.longitude;render()},()=>{},{enableHighAccuracy:false,timeout:10000});
+document.getElementById('z1').onclick=()=>{z=Math.min(17,z+1);render()};
+document.getElementById('z2').onclick=()=>{z=Math.max(10,z-1);render()};
+addEventListener('resize',render);
+}
+</script>
+</body>
+</html>

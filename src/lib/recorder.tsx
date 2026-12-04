@@ -10,7 +10,8 @@ import { activeSeconds, effectiveProfile, haversine, maxHrOf, recentSpeed, track
 import { watchCadence } from './cadence';
 import { watchDemoLocation, watchLocation } from './location';
 import { useSensors } from './sensors';
-import { speak, spokenDuration } from './speak';
+import { announceEvery, announceSay, announceText } from './announce';
+import { speak } from './speak';
 import { SPORTS } from './sports';
 import { announceStep, KIND_LABEL, workNumber } from './intervals';
 import { HrSample, IntervalStep, Plan, SportType, TrackPoint, useStore, Workout } from './store';
@@ -68,6 +69,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const probe = useRef<{ at: number; lat: number; lon: number }[]>([]);
   const lastKm = useRef(0);
   const lastKmAt = useRef(0);
+  const lastKmDist = useRef(0);
   const zoneSince = useRef<{ dir: 0 | 1 | -1; since: number }>({ dir: 0, since: 0 });
   const lastZoneAlert = useRef(0);
   const hrBuffer = useRef<HrSample[]>([]);
@@ -226,18 +228,25 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Ansage bei jedem vollen Kilometer
-    const km = Math.floor(dist / 1000);
-    if (km > lastKm.current) {
-      const split = seconds - lastKmAt.current;
-      lastKm.current = km;
+    // Zwischen-Ansage: alle x km oder alle x Minuten (einstellbar)
+    const ev = announceEvery(set);
+    const mark = ev.unit === 'km' ? Math.floor(dist / (ev.step * 1000)) : Math.floor(seconds / (ev.step * 60));
+    if (mark > lastKm.current) {
+      const segSec = seconds - lastKmAt.current;
+      const segDist = dist - lastKmDist.current;
+      lastKm.current = mark;
       lastKmAt.current = seconds;
+      lastKmDist.current = dist;
       if (set.kmAnnounce && !inInterval) {
         const bpm = sensors.latest.current && now - sensors.latest.current.at < 5000 ? sensors.latest.current.bpm : 0;
-        speak(
-          `${km} Kilometer. Zeit ${spokenDuration(seconds)}. Letzter Kilometer ${spokenDuration(split)}.` +
-            (bpm ? ` Puls ${bpm}.` : ''),
-        );
+        const route = routeRef.current;
+        let routeLeft: number | undefined;
+        if (route && route.length > 1) {
+          let len = 0;
+          for (let i = 1; i < route.length; i++) len += haversineM(route[i - 1], route[i]);
+          routeLeft = Math.max(0, len - dist);
+        }
+        speak(announceText({ say: announceSay(set), pace: SPORTS[w.type].pace, dist, seconds, segDist, segSec, bpm, routeLeft }));
       }
     }
 
@@ -367,6 +376,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     setSpeed(0);
     lastKm.current = 0;
     lastKmAt.current = 0;
+    lastKmDist.current = 0;
     zoneSince.current = { dir: 0, since: Date.now() };
     lastZoneAlert.current = 0;
     update((d) => ({ ...d, workouts: [...d.workouts, w] }));
@@ -374,15 +384,24 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     else router.push('/record');
   };
 
+  const sayPause = (text: string) => {
+    const w = activeRef.current;
+    const set = dataRef.current.runSettings;
+    if (w && SPORTS[w.type].gps && set.kmAnnounce && announceSay(set).pause) speak(text);
+  };
+
   const pause = () => {
     flush();
+    if (!activeRef.current?.pausedAt) sayPause('Aufnahme pausiert');
     changeActive((w) => (w.pausedAt ? { ...w, autoPaused: undefined } : { ...w, pausedAt: new Date().toISOString() }));
   };
 
-  const resume = () =>
+  const resume = () => {
+    if (activeRef.current?.pausedAt) sayPause('Aufnahme läuft weiter');
     changeActive((w) =>
       w.pausedAt ? { ...w, pausedMs: w.pausedMs + Date.now() - Date.parse(w.pausedAt), pausedAt: undefined, autoPaused: undefined } : w,
     );
+  };
 
   const finish = () => {
     const id = activeRef.current?.id;

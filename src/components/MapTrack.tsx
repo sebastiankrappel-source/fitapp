@@ -3,38 +3,15 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, G, Polyline } from 'react-native-svg';
 
-import { MapLayer, TrackPoint, useStore } from '@/lib/store';
+import { TrackPoint, useStore } from '@/lib/store';
+import { openSheet } from './feedback';
+import { LayerPicker } from './LayerPicker';
+import { LAYERS, OVERLAYS, project, TILE, tilesFor } from './mapLayers';
 import Ionicons2 from '@expo/vector-icons/Ionicons';
 import { anim } from './motion';
 import { colors } from './ui';
 
-const TILE = 256;
-const esri = (s: string) => (z: number, x: number, y: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/${z}/${y}/${x}`;
-
-export const LAYERS: Record<MapLayer, { label: string; url: (z: number, x: number, y: number) => string; over?: ((z: number, x: number, y: number) => string)[]; credit: string }> = {
-  karte: { label: 'Standard', url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, credit: '© OpenStreetMap' },
-  luftbild: { label: 'Satellit', url: esri('World_Imagery'), credit: 'Luftbild © Esri, Maxar' },
-  hybrid: {
-    label: 'Hybrid',
-    url: esri('World_Imagery'),
-    over: [esri('Reference/World_Transportation'), esri('Reference/World_Boundaries_and_Places')],
-    credit: 'Luftbild und Beschriftung © Esri, Maxar',
-  },
-};
-
-/** Längen-/Breitengrad → Pixel auf der Weltkarte bei Zoomstufe z */
-function project(lat: number, lon: number, z: number) {
-  const n = TILE * 2 ** z;
-  const r = (lat * Math.PI) / 180;
-  return { x: ((lon + 180) / 360) * n, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n };
-}
-/** Kleines Vorschaubild einer Kartenart rund um einen Ort (für die Auswahl „Kartentypen“) */
-export function layerPreview(k: MapLayer, p?: LL) {
-  const z = 14;
-  const q = project(p?.lat ?? 51.16, p?.lon ?? 10.45, z);
-  const x = Math.floor(q.x / TILE), y = Math.floor(q.y / TILE);
-  return [LAYERS[k].url(z, x, y), ...(LAYERS[k].over ?? []).map((u) => u(z, x, y))];
-}
+export { LAYERS, OVERLAYS } from './mapLayers';
 
 /** Pixel → Längen-/Breitengrad */
 function unproject(x: number, y: number, z: number) {
@@ -101,6 +78,12 @@ export const MapTrack = memo(function MapTrack({
   const followRef = useRef<LL | null>(null);
   const { data, update } = useStore();
   const layer = LAYERS[data.mapLayer] ?? LAYERS.karte;
+  const overlays = (data.mapOverlays ?? []).filter((k) => OVERLAYS[k]);
+  const showHeat = overlays.includes('heatmap');
+  const heatTracks = useMemo(
+    () => (showHeat ? data.workouts.filter((w) => w.finishedAt && w.track.length > 1).map((w) => w.track) : []),
+    [showHeat, data.workouts],
+  );
   const own = useMemo(() => (track.length ? track : here ? [{ ...here, t: 0, seg: 0 }] : []), [track, here?.lat, here?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ausschnitt einmal pro Strecke berechnen (ohne riesige Arrays zu kopieren)
   const box = useMemo(() => {
@@ -300,7 +283,7 @@ export const MapTrack = memo(function MapTrack({
     }
     if (box?.n === 1 || followAt) z0 = 16;
     if (!box) z0 = 5;
-    const z = Math.max(2, Math.min(19, z0 + zd));
+    const z = Math.max(2, Math.min(20, z0 + zd));
     const c0 = followAt ? project(followAt.lat, followAt.lon, z) : project((minLat + maxLat) / 2, (minLon + maxLon) / 2, z);
     const ox = c0.x - width / 2;
     const oy = c0.y - (centerY ?? height / 2);
@@ -329,6 +312,7 @@ export const MapTrack = memo(function MapTrack({
   }, [width, height, box, zd, others, followAt?.lat, followAt?.lon, centerY]); // eslint-disable-line react-hooks/exhaustive-deps
   const ownLines = useMemo(() => (geo ? geo.lines(own) : []), [geo, own]);
   const planLine = useMemo(() => (geo && plan && plan.length > 1 ? geo.lines(plan)[0] : null), [geo, plan]);
+  const heatLines = useMemo(() => (geo && heatTracks.length ? heatTracks.flatMap((tr) => geo.lines(tr, 2)) : []), [geo, heatTracks]);
   const extraLine = useMemo(() => (geo && extra && extra.length > 1 ? geo.lines(extra)[0] : null), [geo, extra]);
 
   let content = null;
@@ -338,16 +322,8 @@ export const MapTrack = memo(function MapTrack({
     const top = geo.oy - pan.y;
     view.current = { left, top, z };
 
-    const tiles: { key: string; x: number; y: number; url: string }[] = [];
-    const max = 2 ** z;
-    const urls = [layer.url, ...(layer.over ?? [])];
-    for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + width) / TILE); tx++) {
-      for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + height) / TILE); ty++) {
-        if (ty < 0 || ty >= max) continue;
-        const wx = ((tx % max) + max) % max;
-        urls.forEach((u, li) => tiles.push({ key: `${li}-${z}-${tx}-${ty}`, x: tx * TILE - left, y: ty * TILE - top, url: u(z, wx, ty) }));
-      }
-    }
+    const sources = [...layer.tiles, ...overlays.flatMap((k) => OVERLAYS[k].tiles)];
+    const tiles = sources.flatMap((src, li) => tilesFor(src, z, left, top, width, height, li));
 
     const mk = marker ? toPx(marker) : null;
     const shownN = progress === undefined ? own.length : Math.max(1, Math.round(own.length * progress));
@@ -359,10 +335,13 @@ export const MapTrack = memo(function MapTrack({
     content = (
       <>
         {tiles.map((t) => (
-          <Image key={t.key} source={{ uri: t.url }} style={{ position: 'absolute', left: t.x, top: t.y, width: TILE, height: TILE }} />
+          <Image key={t.key} source={{ uri: t.url }} style={{ position: 'absolute', left: t.x, top: t.y, width: t.size, height: t.size, opacity: t.opacity }} />
         ))}
         <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
           <G transform={`translate(${pan.x},${pan.y})`}>
+          {heatLines.map((s, i) => (
+            <Polyline key={`h${i}`} points={s} fill="none" stroke="#FC4C02" strokeOpacity={0.4} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+          ))}
           {geo.otherLines.map((s, i) => (
             <Polyline key={`o${i}`} points={s} fill="none" stroke={heatColor ?? color} strokeOpacity={0.35} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
           ))}
@@ -426,22 +405,12 @@ export const MapTrack = memo(function MapTrack({
           Warte auf GPS …
         </Text>
       )}
-      {!bare && <View style={{ position: 'absolute', left: 8, top: 8, flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, padding: 3 }}>
-        {(Object.keys(LAYERS) as MapLayer[]).map((k) => {
-          const on = (data.mapLayer ?? 'karte') === k;
-          return (
-            <Pressable
-              key={k}
-              onPress={() => update((d) => ({ ...d, mapLayer: k }))}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: on ? '#4F46E5' : 'transparent' }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: '600', color: on ? '#fff' : '#333' }}>{LAYERS[k].label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>}
+      {!bare && (
+        <Pressable onPress={() => openSheet('Kartentypen', <LayerPicker here={here ?? (own.length ? own[own.length - 1] : undefined)} />)} style={{ position: 'absolute', left: 8, top: 8, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 12, height: 34 }} accessibilityRole="button" accessibilityLabel="Kartentypen">
+          <Ionicons name="layers-outline" size={17} color="#222" />
+          <Text style={{ fontSize: 12, fontWeight: '600', color: '#222' }}>{layer.label}{overlays.length ? ` +${overlays.length}` : ''}</Text>
+        </Pressable>
+      )}
       {!bare && <View style={{ position: 'absolute', right: 8, top: 8, gap: 8 }}>
         {onExpand && (
           <Pressable onPress={onExpand} style={btn} accessibilityLabel="Karte vergrößern">
@@ -456,8 +425,8 @@ export const MapTrack = memo(function MapTrack({
           </>
         )}
       </View>}
-      <Text pointerEvents="none" style={{ position: 'absolute', ...(bare ? { left: 6, top: creditTop } : { right: 6, bottom: 4 }), fontSize: 10, color: '#333', backgroundColor: 'rgba(255,255,255,0.7)', paddingHorizontal: 4, borderRadius: 4 }}>
-        {layer.credit}
+      <Text numberOfLines={1} pointerEvents="none" style={{ position: 'absolute', ...(bare ? { left: 6, top: creditTop } : { right: 6, bottom: 4 }), maxWidth: Math.max(120, width - (bare ? 70 : 12)), fontSize: 10, color: '#333', backgroundColor: 'rgba(255,255,255,0.7)', paddingHorizontal: 4, borderRadius: 4 }}>
+        {[layer.credit, ...overlays.map((k) => OVERLAYS[k].credit).filter(Boolean)].join(' · ')}
       </Text>
       {full && (
         <View style={{ position: 'fixed' as 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 2500, backgroundColor: '#000' }}>

@@ -135,9 +135,18 @@ export type RunSettings = {
   zoneAlert: boolean;
   /** Zielzone für die Ansage, 0 = Zone 1 … 4 = Zone 5 */
   targetZone: number;
+  /** Ansage-Abstand: z. B. 'km:1', 'km:0.5', 'min:5' */
+  announceEvery?: string;
+  /** Was angesagt wird (alles an, wenn nicht gesetzt) */
+  announceSay?: AnnounceSay;
 };
 
-export type MapLayer = 'karte' | 'luftbild' | 'hybrid';
+export type AnnounceSay = { time: boolean; split: boolean; avg: boolean; hr: boolean; route: boolean; pause: boolean };
+
+/** Hintergrundkarte. 'karte' = Modern (seit 2026-12-04), 'osm' = die alte Standardkarte */
+export type MapLayer = 'karte' | 'hell' | 'dunkel' | 'luftbild' | 'hybrid' | 'topo' | 'outdoor' | 'rad' | 'osm';
+/** Zusätzliche Ebenen über der Karte */
+export type MapOverlay = 'wandern' | 'winter' | 'relief' | 'heatmap';
 
 /** Wochenziele: Trainings gesamt, davon Krafttrainings, Outdoor-Kilometer, aktive Minuten */
 export type WeekGoals = { workouts: number; strength: number; km: number; minutes: number };
@@ -188,6 +197,7 @@ export type AppData = {
   runSettings: RunSettings;
   /** Kartenansicht: Straßenkarte oder Luftbild */
   mapLayer: MapLayer;
+  mapOverlays?: MapOverlay[];
   /** Zeitpunkt des letzten Backups (ISO) */
   lastBackup?: string;
   /** „Später“ bei der Backup-Erinnerung gedrückt (ISO) */
