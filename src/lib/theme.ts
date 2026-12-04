@@ -93,7 +93,8 @@ if (isWeb && typeof document !== 'undefined' && !document.getElementById('fitapp
 :root{${vars(LIGHT)}color-scheme:light;}
 @media (prefers-color-scheme: dark){:root:not([data-theme="hell"]){${vars(DARK)}color-scheme:dark;}}
 :root[data-theme="dunkel"]{${vars(DARK)}color-scheme:dark;}
-body{background:${'var(--c-bg)'};}`;
+body{background:${'var(--c-bg)'};-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;}
+@media (prefers-reduced-motion: reduce){*{animation-duration:1ms!important;animation-delay:0ms!important;transition-duration:1ms!important;}}`;
   document.head.appendChild(style);
 }
 

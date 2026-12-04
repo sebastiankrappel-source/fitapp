@@ -1,6 +1,8 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { FeedbackHost } from '@/components/feedback';
+import { EdgeSwipeBack } from '@/components/gestures';
 import { colors } from '@/components/ui';
 import { RecorderProvider } from '@/lib/recorder';
 import { SensorProvider } from '@/lib/sensors';
@@ -73,6 +75,8 @@ export default function RootLayout() {
               <Stack.Screen name="food-add" options={{ title: 'Essen hinzufügen' }} />
               <Stack.Screen name="search" options={{ title: 'Suche' }} />
             </Stack>
+            <FeedbackHost />
+            <EdgeSwipeBack />
           </ThemeProvider>
         </RecorderProvider>
       </SensorProvider>

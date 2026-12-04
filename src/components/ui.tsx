@@ -14,8 +14,12 @@ import {
   ViewStyle,
 } from 'react-native';
 
+import { useSegments } from 'expo-router';
+
 import { fmt, parseNum } from '@/lib/format';
 import { colors } from '@/lib/theme';
+import { ask } from './feedback';
+import { anim, tap, useCountUp } from './motion';
 
 export { colors };
 
@@ -23,9 +27,12 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /** Scrollbarer Bildschirm mit Standard-Abständen. */
 export function Screen({ children }: { children: ReactNode }) {
+  // Neue Seiten schieben sich leicht von rechts herein, Tabs blenden von unten ein
+  const inTabs = (useSegments() as string[])[0] === '(tabs)';
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: colors.bg }}
+      {...({ dataSet: { screen: '1' } } as object)}
+      style={[{ flex: 1, backgroundColor: colors.bg }, inTabs ? anim.fadeUp : anim.pageIn]}
       contentContainerStyle={styles.screen}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
@@ -67,7 +74,8 @@ export function Button({ title, onPress, variant = 'primary', icon, style, disab
       style={({ pressed }) => [
         styles.button,
         small && styles.buttonSmall,
-        { backgroundColor: v.bg, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
+        { backgroundColor: v.bg, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 },
+        tap(pressed && !disabled),
         style,
       ]}
     >
@@ -91,7 +99,7 @@ export function IconButton({ icon, onPress, color = colors.muted, size = 22 }: {
   size?: number;
 }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, padding: 4 })}>
+    <Pressable onPress={onPress} hitSlop={8} style={({ pressed }) => [{ opacity: pressed ? 0.6 : 1, padding: 4 }, tap(pressed, 0.88)]}>
       <Ionicons name={icon} size={size} color={color} />
     </Pressable>
   );
@@ -137,7 +145,7 @@ export function Chip({ label, onPress, active }: { label: string; onPress: () =>
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+      style={({ pressed }) => [styles.chip, active && { backgroundColor: colors.primary, borderColor: colors.primary }, tap(pressed, 0.94)]}
     >
       <Text style={[styles.chipText, active && { color: colors.onPrimary }]}>{label}</Text>
     </Pressable>
@@ -154,7 +162,7 @@ export function EmptyState({ icon, text }: { icon: IconName; text: string }) {
 }
 
 export function ProgressBar({ value, max, color = colors.primary }: { value: number; max: number; color?: string }) {
-  const pct = max > 0 ? Math.min(1, value / max) : 0;
+  const pct = useCountUp(max > 0 ? Math.min(1, value / max) : 0);
   return (
     <View style={styles.progressTrack}>
       <View style={[styles.progressFill, { width: `${pct * 100}%`, backgroundColor: value > max ? colors.danger : color }]} />
@@ -208,7 +216,7 @@ export function confirmAction(
   destructive = false,
 ) {
   if (Platform.OS === 'web') {
-    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+    void ask({ title, message, ok: okLabel, destructive }).then((ok) => ok && onConfirm());
     return;
   }
   Alert.alert(title, message, [
@@ -359,7 +367,7 @@ export function MenuList({ items, title }: { items: MenuItem[]; title?: string }
             accessibilityRole="link"
             style={({ pressed }) => [
               styles.row,
-              { gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 52, backgroundColor: pressed ? colors.bg : 'transparent' },
+              { gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 52, backgroundColor: pressed ? colors.bg : 'transparent', transitionProperty: 'background-color', transitionDuration: '120ms' } as ViewStyle,
               i > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
             ]}
           >

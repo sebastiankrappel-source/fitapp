@@ -6,6 +6,7 @@ import { PanResponder, Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { addDays, dateKey, parseKey } from '@/lib/format';
+import { useCountUp } from './motion';
 import { colors, styles } from './ui';
 
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -31,7 +32,7 @@ export function Ring({ fraction, color, size = 100, stroke = 9, target, children
 }) {
   const r = 50 - stroke / 2 - 1;
   const c = 2 * Math.PI * r;
-  const f = Math.max(0, Math.min(1, fraction));
+  const f = useCountUp(Math.max(0, Math.min(1, fraction)), 800);
   return (
     <View style={{ width: size, height: size }}>
       <Svg viewBox="0 0 100 100" width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
