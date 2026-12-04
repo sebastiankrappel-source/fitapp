@@ -1,8 +1,11 @@
-import { minMax } from './format';
 // Export eines Trainings als GPX oder FIT, z. B. zum Hochladen bei Strava.
 // Beide Formate enthalten Strecke, Höhe, Zeit und (falls vorhanden) Puls.
 
+import { Platform } from 'react-native';
+
 import { cumulativeDistance } from './analysis';
+import { minMax } from './format';
+import { shareFile } from './nativeFiles';
 import { SPORTS } from './sports';
 import { HrSample, Workout } from './store';
 
@@ -193,6 +196,10 @@ export function toFit(w: Workout) {
 /** Datei teilen (iPhone: Teilen-Menü, z. B. an Strava oder „In Dateien sichern“) oder herunterladen. */
 export async function shareWorkout(w: Workout, format: 'gpx' | 'fit') {
   const name = fileName(w, format);
+  if (Platform.OS !== 'web') {
+    await shareFile(name, format === 'gpx' ? toGpx(w) : toFit(w), format === 'gpx' ? 'application/gpx+xml' : 'application/octet-stream');
+    return;
+  }
   const blob =
     format === 'gpx'
       ? new Blob([toGpx(w)], { type: 'application/gpx+xml' })

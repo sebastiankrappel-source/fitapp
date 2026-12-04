@@ -11,6 +11,7 @@ import { useRecorder } from '@/lib/recorder';
 import { SPORTS } from '@/lib/sports';
 import { useStore, Workout } from '@/lib/store';
 import { ask } from './feedback';
+import { FIXED } from './fixed';
 import { IntervalBanner } from './Intervals';
 import { MapTrack } from './MapTrack';
 import { MicButton } from './Mic';
@@ -215,7 +216,7 @@ function LockScreen({ distance, time, avg, unit, bpm, paused, interval, onUnlock
   return (
     <View
       style={{
-        position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000,
+        position: FIXED, top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000,
         backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 28,
       }}
     >

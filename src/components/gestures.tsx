@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, View, ViewStyle } from 'react-native';
 
 import { colors } from '@/lib/theme';
+import { FIXED } from './fixed';
 
 const EDGE = 24;
 const TABS = ['/', '/training', '/history', '/stats', '/nutrition', '/plus'];
@@ -91,7 +92,7 @@ export function EdgeSwipeBack() {
   return (
     <View
       pointerEvents="none"
-      style={{ position: 'fixed' as 'absolute', left: 6, top: '45%', zIndex: 5000, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: p >= 1 ? colors.primary : 'rgba(30,30,34,0.6)', opacity: 0.3 + p * 0.7, transform: [{ scale: 0.7 + p * 0.3 }] } as ViewStyle}
+      style={{ position: FIXED, left: 6, top: '45%', zIndex: 5000, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: p >= 1 ? colors.primary : 'rgba(30,30,34,0.6)', opacity: 0.3 + p * 0.7, transform: [{ scale: 0.7 + p * 0.3 }] } as ViewStyle}
     >
       <Ionicons name="chevron-back" size={22} color="#fff" />
     </View>

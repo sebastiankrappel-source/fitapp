@@ -4,10 +4,22 @@
     "slug": "fitapp",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon-ios.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "de.fitapp.privat",
+      "buildNumber": "1",
+      "userInterfaceStyle": "light",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "location",
+          "bluetooth-central",
+          "audio"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "icon": "./assets/icon-ios.png"
     },
     "android": {
       "adaptiveIcon": {
@@ -28,7 +40,62 @@
     },
     "plugins": [
       "expo-router",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "locationWhenInUsePermission": "FitApp zeichnet deine Strecke beim Laufen und Radfahren auf, auch bei gesperrtem Bildschirm.",
+          "locationAlwaysAndWhenInUsePermission": "FitApp zeichnet deine Strecke beim Laufen und Radfahren auf, auch bei gesperrtem Bildschirm."
+        }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": true,
+          "modes": [
+            "central"
+          ],
+          "bluetoothAlwaysPermission": "FitApp verbindet sich mit deinem Pulsgurt."
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "FitApp liest Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Periode für deine Auswertungen.",
+          "NSHealthUpdateUsageDescription": "FitApp trägt deine Trainings in Apple Health ein.",
+          "background": false
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "FitApp misst beim Laufen deine Schrittfrequenz."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FitApp hängt Fotos an deine Trainings an.",
+          "cameraPermission": "FitApp fotografiert dein Essen für die Kalorien-Schätzung.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false
+        }
+      ],
+      "expo-live-activity",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ]
     ],
     "scheme": "fitapp",
     "experiments": {

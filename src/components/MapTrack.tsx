@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, Platform, Pressable, Text, View } from 'react-native';
+import { Image, Modal, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, G, Polyline } from 'react-native-svg';
 
 import { TrackPoint, useStore } from '@/lib/store';
@@ -9,6 +9,7 @@ import { LayerPicker } from './LayerPicker';
 import { LAYERS, OVERLAYS, project, TILE, tilesFor } from './mapLayers';
 import Ionicons2 from '@expo/vector-icons/Ionicons';
 import { anim } from './motion';
+import { FIXED } from './fixed';
 import { colors } from './ui';
 
 export { LAYERS, OVERLAYS } from './mapLayers';
@@ -429,7 +430,8 @@ export const MapTrack = memo(function MapTrack({
         {[layer.credit, ...overlays.map((k) => OVERLAYS[k].credit).filter(Boolean)].join(' · ')}
       </Text>
       {full && (
-        <View style={{ position: 'fixed' as 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 2500, backgroundColor: '#000' }}>
+        <FullLayer onClose={() => setFull(false)}>
+        <View style={{ position: FIXED, left: 0, right: 0, top: 0, bottom: 0, zIndex: 2500, backgroundColor: '#000' }}>
           <View style={[{ flex: 1 }, anim.fadeIn]} onLayout={(e) => setFullH(e.nativeEvent.layout.height)}>
             {fullH > 0 && (
               <MapTrack track={track} color={color} here={here} live={live} marker={marker} others={others} plan={plan} extra={extra} heatColor={heatColor} progress={progress} height={fullH} radius={0} interactive />
@@ -443,7 +445,18 @@ export const MapTrack = memo(function MapTrack({
             <Ionicons2 name="close" size={26} color="#fff" />
           </Pressable>
         </View>
+        </FullLayer>
       )}
     </View>
   );
 });
+
+/** Vollbild-Karte: im Browser eine feste Ebene, in der iPhone-App ein eigenes Fenster über allem. */
+function FullLayer({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  if (Platform.OS === 'web') return <>{children}</>;
+  return (
+    <Modal visible animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait']}>
+      {children}
+    </Modal>
+  );
+}

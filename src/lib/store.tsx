@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { askPersist, dbGet, dbSet, hasIDB, snapshotIfDue } from './db';
-import { ActivityIndicator, Platform, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Text, View } from 'react-native';
 
 import { applyTheme, ThemeMode } from './theme';
 
@@ -415,7 +415,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!timer.current) timer.current = setTimeout(flushSave, 1500);
   }, [data, flushSave]);
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== 'web') {
+      // iPhone-App: beim Wechsel in den Hintergrund sofort speichern
+      const sub = AppState.addEventListener('change', (s) => s !== 'active' && flushSave());
+      return () => sub.remove();
+    }
     const onHide = () => document.visibilityState === 'hidden' && flushSave();
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', flushSave);

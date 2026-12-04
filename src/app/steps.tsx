@@ -4,7 +4,8 @@ import { Platform, Text, View } from 'react-native';
 
 import { BarChart, Button, Card, colors, ProgressBar, Screen, SectionTitle, StatTile, styles } from '@/components/ui';
 import { addDays, dateKey, fmt, formatShort } from '@/lib/format';
-import { importFromHealth, periodStarts, pickFile } from '@/lib/healthImport';
+import { healthAvailable, readHealth, setHealthEnabled } from '@/lib/health';
+import { healthSummary, importFromHealth, mergeHealth, pickFile } from '@/lib/healthImport';
 import { useStore } from '@/lib/store';
 
 export default function StepsScreen() {
@@ -21,34 +22,26 @@ export default function StepsScreen() {
     setBusy(0);
     try {
       const r = await importFromHealth(file, (done, total) => setBusy(done / total));
-      const days = Object.keys(r.steps).length;
-      if (!days && !r.sleep.length && !Object.keys(r.vitals).length) throw new Error('In der Datei wurden keine passenden Werte gefunden.');
-      update((d) => {
-        // von Hand Eingetragenes bleibt, ältere Health-Werte werden ersetzt
-        const sleep = d.sleep.filter((x) => x.source === 'manual' || !r.sleep.some((y) => y.date === x.date));
-        for (const e of r.sleep) if (!sleep.some((x) => x.date === e.date)) sleep.push(e);
-        const vitals = { ...d.vitals };
-        for (const [k, v] of Object.entries(r.vitals)) vitals[k] = { ...vitals[k], ...v };
-        const weights = [...d.bodyWeights.filter((x) => !r.weights.some((y) => y.date === x.date)), ...r.weights].sort((a, b) => a.date.localeCompare(b.date));
-        const starts = periodStarts(r.periodDays);
-        return {
-          ...d,
-          steps: { ...d.steps, ...r.steps },
-          sleep: sleep.sort((a, b) => a.date.localeCompare(b.date)),
-          vitals,
-          bodyWeights: weights,
-          cycle: starts.length ? { ...d.cycle, enabled: true, starts: [...new Set([...d.cycle.starts, ...starts])].sort() } : d.cycle,
-        };
-      });
-      setMsg(
-        [
-          `${days} Tage Schritte`,
-          r.sleep.length ? `${r.sleep.length} Nächte Schlaf` : '',
-          Object.keys(r.vitals).length ? `${Object.keys(r.vitals).length} Tage Ruhepuls/HRV` : '',
-          r.weights.length ? `${r.weights.length} Gewichtswerte` : '',
-          r.periodDays.length ? `${periodStarts(r.periodDays).length} Perioden` : '',
-        ].filter(Boolean).join(', ') + ' importiert.',
-      );
+      if (!Object.keys(r.steps).length && !r.sleep.length && !Object.keys(r.vitals).length) throw new Error('In der Datei wurden keine passenden Werte gefunden.');
+      update((d) => mergeHealth(d, r));
+      setMsg(healthSummary(r));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // iPhone-App: direkt aus Apple Health lesen (die letzten 90 Tage)
+  const readDirect = async () => {
+    setErr(undefined);
+    setMsg(undefined);
+    setBusy(0);
+    try {
+      const r = await readHealth(90);
+      await setHealthEnabled(true);
+      update((d) => mergeHealth(d, r));
+      setMsg(healthSummary(r) + ' Fertige Trainings trägt die App ab jetzt auch in Health ein.');
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -86,6 +79,21 @@ export default function StepsScreen() {
         </>
       )}
 
+      {healthAvailable() && (
+        <>
+          <SectionTitle>Apple Health</SectionTitle>
+          <Card>
+            <Text style={styles.text}>Schritte, Schlaf (mit Phasen), Ruhepuls, HRV, Gewicht und Periode direkt aus Health übernehmen.</Text>
+            <Text style={styles.muted}>Beim ersten Mal fragt das iPhone, was die App lesen und eintragen darf. Danach aktualisiert die App die Werte bei jedem Start von selbst.</Text>
+            {busy !== null ? <Text style={styles.text}>Lese Apple Health …</Text> : <Button title="Mit Apple Health abgleichen" icon="heart-outline" onPress={readDirect} />}
+            {msg && <Text style={[styles.text, { color: colors.success }]}>{msg}</Text>}
+            {err && <Text style={[styles.text, { color: colors.danger }]}>{err}</Text>}
+          </Card>
+        </>
+      )}
+
+      {Platform.OS === 'web' && (
+      <>
       <SectionTitle>Aus Apple Health importieren</SectionTitle>
       <Text style={[styles.text, { color: colors.primary }]} onPress={() => router.push('/zepp')}>Du hast eine Amazfit-Uhr? Zum Zepp-Import ›</Text>
       <Text style={styles.muted}>Übernommen werden Schritte, Schlaf (mit Phasen), Ruhepuls, HRV, Gewicht und Periode.</Text>
@@ -112,6 +120,8 @@ export default function StepsScreen() {
         {msg && <Text style={[styles.text, { color: colors.success }]}>{msg}</Text>}
         {err && <Text style={[styles.text, { color: colors.danger }]}>{err}</Text>}
       </Card>
+      </>
+      )}
     </Screen>
   );
 }

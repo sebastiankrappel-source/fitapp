@@ -175,8 +175,8 @@ export default function WorkoutAnalysisScreen() {
         ]
       : []),
     ...(Platform.OS === 'web' ? [{ icon: 'image-outline' as const, label: 'Als Bild teilen', on: share }] : []),
-    ...(canExport(w) && Platform.OS === 'web' ? [{ icon: 'share-outline' as const, label: 'FIT-Datei teilen (z. B. Strava)', on: () => shareWorkout(w, 'fit') }] : []),
-    ...(canExport(w) && Platform.OS === 'web' && sport.gps ? [{ icon: 'document-outline' as const, label: 'GPX-Datei teilen', on: () => shareWorkout(w, 'gpx') }] : []),
+    ...(canExport(w) ? [{ icon: 'share-outline' as const, label: 'FIT-Datei teilen (z. B. Strava)', on: () => shareWorkout(w, 'fit') }] : []),
+    ...(canExport(w) && sport.gps ? [{ icon: 'document-outline' as const, label: 'GPX-Datei teilen', on: () => shareWorkout(w, 'gpx') }] : []),
     { icon: 'trash-outline', label: 'Löschen', on: remove, danger: true },
   ];
 
